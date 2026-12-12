@@ -55,7 +55,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
     const plane = new THREE.Plane(), hit = v3(0, 0, 0);
     const actions = () => game.setHud({ actions: game.station === stand && screen.stage === "coated" && q.where === "stand" ? [{ id: "dry", label: "Carry the screen to the drawers to dry" }] : [] });
     const stand: Station = {
-      name: "emulsion", eye: v3(at.x - 0.78, 1.34, at.z), look: v3(at.x, 1.19, at.z),
+      name: "emulsion", width: 0.56, eye: v3(at.x - 0.78, 1.34, at.z), look: v3(at.x, 1.19, at.z),
       hint: () => (q.where !== "stand" ? "The coating stand." : !c.held ? "Pick up the scoop coater: it is full of photo emulsion." : "Press the coater to the bottom of the mesh and pull it up slowly, all the way to the top. Twice makes a stronger stencil."),
       enter: () => { game.feet(at.x - 0.9, at.z, -Math.PI / 2); actions(); },
       leave: () => { c.held = c.down = false; coater.position.set(0, restY, 0.03); coater.rotation.x = 0; hiss("coater", 0); },
@@ -169,7 +169,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
     filmSpot.add(film);
     const u = { film: false, closed: false, on: false, minutes: 0, acc: 0, moving: false };
     const light: Station = {
-      name: "light table", eye: v3(at.x, 1.52, at.z + 0.62), look: v3(at.x, TABLE_H + 0.1, at.z - 0.03),
+      name: "light table", width: 0.72, eye: v3(at.x, 1.52, at.z + 0.62), look: v3(at.x, TABLE_H + 0.1, at.z - 0.03),
       hint: () => (q.where !== "unit" ? "The exposure unit: ultraviolet tubes under glass." : u.minutes === 0 && !u.film ? "Lay your positive film on the glass."
         : u.minutes === 0 && !u.closed ? "Close the lid: its weight presses mesh and film together." : !u.on && u.minutes === 0 ? "Switch on the light."
         : u.on ? "About 5 minutes hardens the emulsion wherever the film is clear. Too short and the stencil washes away; too long and fine dots fill in." : u.closed ? "Open the lid." : "Take the screen to the sink."),
@@ -265,7 +265,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
     const plane = new THREE.Plane(), hit = v3(0, 0, 0);
     const actions = () => game.setHud({ actions: game.station === sink && q.where === "sink" ? [{ id: "dry", label: "Stand it to dry" }] : [] });
     const sink: Station = {
-      name: "washout", eye: v3(at.x, 1.36, at.z + 0.86), look: v3(at.x, bottomY + 0.27, at.z),
+      name: "washout", width: 0.62, eye: v3(at.x, 1.36, at.z + 0.86), look: v3(at.x, bottomY + 0.27, at.z),
       hint: () => (q.where !== "sink" ? "The washout corner." : w.open < 0.02 ? "Press and sweep the spray over the mesh. Emulsion the light never reached turns soft and lets go."
         : "Keep spraying until you can see clear through the picture. Then stand the screen to dry."),
       enter: () => {
@@ -369,7 +369,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
     const plane = new THREE.Plane(v3(0, 1, 0), -meshY), hit = v3(0, 0, 0);
     const actions = () => game.setHud({ actions: game.station === press && p.held ? [{ id: "rest", label: "Put the squeegee down" }] : [] });
     const press: Station = {
-      name: "press", eye: v3(at.x + 0.04, 1.44, centerZ + 0.5), look: v3(at.x + 0.04, TABLE_H, centerZ - 0.04),
+      name: "press", width: 1.3, eye: v3(at.x + 0.04, 1.44, centerZ + 0.5), look: v3(at.x + 0.04, TABLE_H, centerZ - 0.04),
       hint: () => (q.where !== "press" ? "The press: hinge clamps hold the screen over the paper." : p.ink < 0.02 && !print.inked ? "Choose an ink: a line of it goes along the top of the mesh."
         : !p.down && !print.inked && p.ink > 0.02 && !p.flooded ? "A flood stroke first: with the screen up, set the blade at the near edge and push the ink back to the top." : !p.down && !print.inked ? "Lower the screen onto the paper." : !p.held && !print.inked ? "Pick up the squeegee."
         : p.down && !print.inked ? "Set the blade behind the ink and pull it toward you in one firm, steady stroke."

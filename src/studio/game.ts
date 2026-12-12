@@ -28,6 +28,7 @@ export interface Station {
   name: string;
   eye: THREE.Vector3;
   look: THREE.Vector3;
+  width?: number; // how much of the table must be in view, in meters: on a narrow screen the eye moves back to fit it
   hint?: () => string | null;
   enter?: () => void;
   leave?: () => void;
@@ -345,12 +346,18 @@ export class Game {
     if (document.pointerLockElement === this.canvas) document.exitPointerLock();
     this.station?.leave?.();
     this.station = s;
+    this.body.visible = false; // the apron would hang into the picture
     this.keys.clear();
     this.setHud({ mode: "work", station: s.name, hint: s.hint?.() ?? null, prompt: null, actions: [], meter: null });
-    const from = this.camera.position.clone(), q0 = this.camera.quaternion.clone();
-    const q1 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(s.eye, s.look, new THREE.Vector3(0, 1, 0)));
+    const from = this.camera.position.clone(), q0 = this.camera.quaternion.clone(), eye = s.eye.clone();
+    if (s.width) {
+      const across = 2 * Math.atan(Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect), need = s.width / 2 / Math.tan(across / 2);
+      const back = eye.clone().sub(s.look);
+      if (back.length() < need) eye.copy(s.look).add(back.setLength(need));
+    }
+    const q1 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, s.look, new THREE.Vector3(0, 1, 0)));
     this.tween(0.75, (k) => {
-      this.camera.position.lerpVectors(from, s.eye, ease(k));
+      this.camera.position.lerpVectors(from, eye, ease(k));
       this.camera.quaternion.slerpQuaternions(q0, q1, ease(k));
     });
     s.enter?.();
@@ -370,6 +377,7 @@ export class Game {
     }, () => {
       this.yaw = look.y;
       this.pitch = look.x;
+      this.body.visible = true;
       this.setHud({ mode: "walk", station: null, hint: null, actions: [], meter: null });
       this.findAim();
     });

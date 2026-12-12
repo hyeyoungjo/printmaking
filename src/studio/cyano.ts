@@ -183,6 +183,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
   lean.add(grip);
   lean.rotation.x = 0.62;
   brush.add(lean);
+  brush.add(box(0.14, 0.1, 0.26, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }), 0, 0.02, -0.08, false)); // easier to touch
   const restAt = v3(tableAt.x + 0.4, TABLE_H + 0.012, tableAt.z - 0.16);
   const rest = () => { brush.position.copy(restAt); brush.rotation.set(0, 1.2, 0); lean.rotation.x = 1.5; };
   rest();
@@ -201,7 +202,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
   };
   const actions = () => game.setHud({ actions: atCoat() && q.sheet.stage === "coated" && q.where === "table" ? [{ id: "dry", label: "Carry it to the drawers to dry" }, { id: "fresh", label: "Start over on fresh paper" }] : [] });
   const coat: Station = {
-    name: "coat", eye: v3(tableAt.x + 0.06, 1.36, tableAt.z + 0.4), look: v3(tableAt.x + 0.06, TABLE_H, tableAt.z + 0.0),
+    name: "coat", width: 1.12, eye: v3(tableAt.x + 0.06, 1.36, tableAt.z + 0.4), look: v3(tableAt.x + 0.06, TABLE_H, tableAt.z + 0.0),
     hint: () => (q.where !== "table" ? "Fresh paper goes here." : !(mix.a && mix.b) ? "Pour bottle A and bottle B into the cup: equal parts." : !br.held ? "Pick up the brush."
       : br.load < 0.06 ? "Dip the brush in the cup." : "Brush the yellow-green over the paper, edge to edge. Dip again when it streaks."),
     enter: () => { game.feet(tableAt.x, tableAt.z + 0.75, 0); actions(); },
@@ -334,6 +335,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
     cord.add(box(0.07, 0.95, 0.07, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }), 0, -0.02, 0, false));
     cord.position.set(ROOM.x1 - 0.06, 1.72, 0.47);
     scene.add(cord);
+    const blindAction = () => game.setHud({ actions: game.station === frame && q.where === "frame" && (f.closed || f.blind > 0.5) ? [{ id: "blind", label: f.blind > 0.5 ? "Lower the blind" : "Raise the blind" }] : [] });
     const setBlind = (up: boolean) => {
       if (f.moving) return;
       f.moving = true;
@@ -344,17 +346,19 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
         game.world.blind.scale.y = 1 - 0.93 * f.blind;
         cord.position.y = 1.72 - 0.12 * Math.sin(k * Math.PI);
         game.world.relight();
-      }, () => { f.moving = false; game.refreshHint(); });
+      }, () => { f.moving = false; game.refreshHint(); blindAction(); });
     };
     game.add({ obj: cord, reach: 2.6, label: () => need(f.blind > 0.5 ? "Lower the blind" : "Raise the blind"), use: () => worn() && setBlind(f.blind < 0.5) });
     const frame: Station = {
-      name: "frame", eye: v3(at0.x - 0.5, 1.4, at0.z), look: v3(at0.x - 0.02, TABLE_H, at0.z),
+      name: "frame", width: 0.62, eye: v3(at0.x - 0.5, 1.4, at0.z), look: v3(at0.x - 0.02, TABLE_H, at0.z),
       hint: () => (q.where !== "frame" ? "The contact frame: paper, film, glass." : f.minutes === 0 && !f.film ? "Lay your film on the paper."
         : f.minutes === 0 && !f.closed ? "Close the glass to press them together." : f.blind < 0.5 && f.minutes === 0 ? "Raise the blind to let the sun in."
         : f.blind > 0.5 ? "Watch the border: yellow-green goes green, then slate blue. Lower the blind when it turns bronze-gray, about 12 minutes."
         : f.closed ? "Open the frame." : "Take the print to the sink."),
+      action: (id) => { if (id === "blind") setBlind(f.blind < 0.5); },
       enter: () => {
         game.feet(at0.x - 0.8, at0.z, -Math.PI / 2);
+        blindAction();
         if (q.where === "hand" && q.sheet.stage === "dry") {
           q.where = "frame";
           f.minutes = 0;
@@ -386,7 +390,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
           const shut = what === "Close the glass";
           f.moving = true;
           game.tween(0.5, (k) => { hinge.rotation.x = -1.25 * (shut ? 1 - k : k); }, () => {
-            f.closed = shut; f.moving = false; sfx.glass();
+            f.closed = shut; f.moving = false; sfx.glass(); blindAction();
             if (!shut && f.film) { f.film = false; film.visible = false; pocket.neg = true; items(); }
             game.refreshHint();
           });
@@ -539,7 +543,7 @@ void main() {
     game.add({ obj: lever, reach: 2.4, label: () => need(s.tap ? "Turn the water off" : "Turn the water on"), use: () => worn() && setTap(!s.tap) });
     const acts = () => game.setHud({ actions: game.station === sink && q.where === "tray" ? [{ id: "lift", label: "Lift the print out" }] : [] });
     const sink: Station = {
-      name: "sink", eye: v3(cx + 0.3, 1.42, cz + 0.62), look: v3(cx + 0.3, bottomY, cz - 0.0),
+      name: "sink", width: 1.2, eye: v3(cx + 0.3, 1.42, cz + 0.62), look: v3(cx + 0.3, bottomY, cz - 0.0),
       hint: () => (q.where === "held" ? "Step back to carry it to the line. Or dip it in the peroxide first: the blue deepens at once."
         : q.where !== "tray" ? "The wash tray." : !s.tap && s.stain > 0.08 ? "Turn the water on."
         : s.stain > 0.08 ? "Move the water over the print. The yellow is what the light didn't use: wash until none runs off." : "The water runs clear. Lift the print out: washing longer only fades it."),
