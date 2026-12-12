@@ -58,7 +58,7 @@ export default function Home() {
       </section>}
 
       <footer className="home-foot">
-        <Support />
+        <Support up />
         Made by <a href="https://hyeyoungjo.com">Hye-Young Jo</a>. Open source on <a href="https://github.com/hyeyoungjo/printmaking">GitHub</a>.
       </footer>
     </div>
