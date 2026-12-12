@@ -10,7 +10,7 @@ await p.waitForFunction('window.__studio && !document.querySelector(".st-later")
 const V: Record<string, [number, number, number, number]> = {
   enter: [1.05, 8.9, -0.45, -0.12], middle: [1.6, 6.9, -0.75, -0.2], back: [9.9, 7.2, 0.8, -0.18], sinks: [3.4, 1.9, -0.6, -0.35], inks: [1.6, 1.8, 0.1, -0.45], press: [5.3, 4.0, 0, -0.3], window: [8.6, 3.4, -1.3, -0.25],
   mirror: [1.2, 7.17, 1.5708, -0.05], mirrorfar: [2.0, 7.17, 1.5708, -0.05], hooks: [1.9, 5.5, 1.5708, -0.1], plexi: [5.3, 4.05, Math.PI, -0.6], uv: [7.7, 6.9, Math.PI, -0.4], down: [3.2, 3.6, 0, -1.15], down2: [3.2, 3.6, 0, -1.35],
-  curtain: [6.1, 7.0, Math.PI, -0.1], curtainopen: [6.1, 7.6, Math.PI, -0.1], dark: [4.9, 9.1, -2.3, -0.2], dark2: [7.1, 9.2, 2.2, -0.25], wallL: [2.4, 2.4, 1.5708, -0.02], door: [1.0, 9.0, Math.PI, -0.05], pressside: [6.4, 3.9, 0.5, -0.3], view: [9.3, 2.3, -1.5708, 0.02], haru: [10.2, 2.0, -1.5708, -0.5], viewfar: [6.5, 3.6, -1.35, 0.0],
+  curtain: [6.1, 7.0, Math.PI, -0.1], curtainopen: [6.1, 7.6, Math.PI, -0.1], dark: [4.9, 9.1, -2.3, -0.2], dark2: [7.1, 9.2, 2.2, -0.25], wallL: [2.4, 2.4, 1.5708, -0.02], door: [1.0, 9.0, Math.PI, -0.05], pressside: [6.4, 3.9, 0.5, -0.3], view: [9.3, 2.3, -1.5708, 0.02], haru: [10.2, 2.0, -1.5708, -0.5], viewdown: [10.25, 2.2, -1.5708, -0.75], viewside: [10.2, 0.9, -0.5, -0.1], viewup: [10.2, 2.2, -1.5708, 0.5], viewfar: [6.5, 3.6, -1.35, 0.0],
 };
 for (const [n, v] of Object.entries(V)) {
   if (only && !only.includes(n)) continue;

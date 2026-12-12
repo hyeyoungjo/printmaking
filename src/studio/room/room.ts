@@ -87,9 +87,9 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   for (const y of [WINDOWS.sill, WINDOWS.top]) k.box(0.07, 0.05, w1 - w0 + 0.05, m.paintedSteel, X1 + 0.05, y, (w0 + w1) / 2);
   k.box(0.2, 0.03, w1 - w0 + 0.1, m.birch, X1 - 0.03, WINDOWS.sill + 0.015, (w0 + w1) / 2);
   // The view: a picture of the Flatirons from the meadow, when the file is there; a painted one otherwise.
-  const outside = (far: THREE.Mesh, away: number) => { far.position.x = X1 + away; far.position.z = (w0 + w1) / 2; return add(far); };
+  const outside = (far: THREE.Object3D, away: number) => { far.position.x = X1 + away; far.position.z = (w0 + w1) / 2; return add(far); };
   const painted = outside(flatirons(), 15);
-  const view = new Promise<void>((done) => new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}studio-props/outside.jpg`, (t) => { scene.remove(painted); outside(photoView(t, 34, 0.7, 1.5), 24); done(); }, undefined, () => done()));
+  const view = new Promise<void>((done) => new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}studio-props/outside.jpg`, (t) => { scene.remove(painted); const v = outside(photoView(t, 34, 0.7, 1.5, 24), 0); scene.background = v.userData.sky; done(); }, undefined, () => done()));
 
   /* furniture */
   const blocks: Block[] = [];

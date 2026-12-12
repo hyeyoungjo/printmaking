@@ -74,13 +74,37 @@ export function flatirons() {
   return far;
 }
 
-/** A photograph as the view: `horizon` is how far down the picture eye level is (0-1). Mirrored to the sides, so walking along the windows never finds its edge. */
-export function photoView(tex: THREE.Texture, width: number, horizon: number, eye: number) {
-  const img = tex.image as { width: number; height: number }, h = width * img.height / img.width;
+/** A picture as the view: `horizon` is how far down the picture eye level is (0-1). Mirrored to the sides, and the
+ *  meadow at its foot is carried on as ground up to the wall, so neither walking along the windows nor looking down
+ *  from them finds an edge. `away` is how far off it stands. */
+export function photoView(tex: THREE.Texture, width: number, horizon: number, eye: number, away: number) {
+  const img = tex.image as HTMLImageElement, h = width * img.height / img.width, view = new THREE.Group();
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  tex.wrapS = THREE.MirroredRepeatWrapping; tex.repeat.x = 3; tex.offset.x = -1;
-  const far = new THREE.Mesh(new THREE.PlaneGeometry(width * 3, h), new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(1.12, 1.12, 1.12) }));
+  tex.wrapS = THREE.MirroredRepeatWrapping; tex.repeat.x = 7; tex.offset.x = -3;
+  // taller than the picture: its top row of sky is drawn on upward, so there is no line where the picture stops
+  const tall = new THREE.PlaneGeometry(width * 7, h * 1.8), uv = tall.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * 1.8);
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  const far = new THREE.Mesh(tall, new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(1.12, 1.12, 1.12) }));
   far.rotation.y = -Math.PI / 2;
-  far.position.y = eye + h * (horizon - 0.5);
-  return far;
+  far.position.set(away, eye + h * (horizon - 0.5) + h * 0.4, 0);
+  // the ground: the picture's own foreground meadow as a tile, laid flat from the wall to where the picture's meadow begins
+  const level = -0.4, c = document.createElement("canvas"); c.width = 512; c.height = 128;
+  const g = c.getContext("2d")!;
+  g.drawImage(img, 0, img.height * 0.8, img.width, img.height * 0.19, 0, 0, 512, 128);
+  const tile = new THREE.CanvasTexture(c), deep = away + 2;
+  tile.colorSpace = THREE.SRGBColorSpace; tile.anisotropy = 8; tile.wrapS = tile.wrapT = THREE.MirroredRepeatWrapping; tile.repeat.set(7, Math.round(deep / (width * 0.125))); tile.offset.x = -3;
+  const lie = new THREE.Mesh(new THREE.PlaneGeometry(width * 7, deep), new THREE.MeshBasicMaterial({ map: tile, color: new THREE.Color(1.12, 1.12, 1.12) })), ground = new THREE.Group();
+  lie.rotation.x = -Math.PI / 2;
+  ground.add(lie);
+  ground.rotation.y = -Math.PI / 2;
+  ground.position.set(away - deep / 2, level, 0);
+  // the sky above the picture goes on in the picture's own top colour
+  const one = document.createElement("canvas"); one.width = one.height = 1;
+  const og = one.getContext("2d")!;
+  og.drawImage(img, 0, 0, img.width, 4, 0, 0, 1, 1);
+  const px = og.getImageData(0, 0, 1, 1).data;
+  view.userData.sky = new THREE.Color().setRGB(px[0] / 255, px[1] / 255, px[2] / 255, THREE.SRGBColorSpace).multiplyScalar(1.12);
+  view.add(far, ground);
+  return view;
 }
