@@ -89,7 +89,7 @@ await record('studio', async (d) => {
   await wait(500); await action('dry'); await wait(1300); await act('dark to dry'); await wait(9500);
   await p.evaluate(`__studio.stepBack?.(); __studio.nav.go('desk')`); await wait(1800);
   d.cutEnd();
-  await say('Print your image on film.', 'At the desk: the printer feeds out the film negative, and it is taken in hand.', async () => { await act('Print the film'); await wait(3300); await act('Take the film'); }, 700);
+  await say('Print your image on film.', 'At the desk: the printer feeds out the film negative, and it is taken in hand.', async () => { await wait(3000); await act('Take the film'); }, 700); // going to the desk has already started the printer
   await d.cutStart();
   await act('contact frame'); await wait(1400); await act('Lay the film'); await wait(900); await act('Close the glass'); await wait(900);
   d.cutEnd();
@@ -173,6 +173,7 @@ await record('studio', async (d) => {
   await d.title('');
   d.cutEnd();
   await say('I\'ll add more processes as I learn them.', 'Back in the room, nothing selected.');
+  await p.evaluate(`document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;background:#fff;z-index:2147483646"></div>')`); await wait(350); // to white, as the card is, so the cut does not flash
   await d.cutStart();
   await p.goto('http://localhost:5179/'); await p.waitForLoadState('networkidle'); await wait(400); await withBanner(); // the cards are drawn over the editor's page, with the app's own banner
   await d.card('printmaking.hyeyoungjo.com', '', 'Happy printmaking!');
