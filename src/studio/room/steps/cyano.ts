@@ -72,6 +72,7 @@ export function setupRoomCyanotype(game: Game, room: Room, films: Films) {
   };
   game.scene.userData.zones = Object.fromEntries(Object.entries({ desk: [desk.x - 0.02 + 3.2, TOP - 0.76, desk.z - 0.15, 0, 0, 0], coat: [coat.x, 0, coat.z, Math.PI, -2.2, -2.41], frame: [unit.x, 0.127, unit.z, -Math.PI / 2, 3.08, -0.5], wash: [bath.x - 0.31 - 0.74, 0, wz(0) + 2.75, 0, 0, 0] }).map(([k, a]) => [k, move(a[0], a[1], a[2], a[3], a[4], a[5]).elements])); // for the test that plays it
   let silk: ReturnType<typeof setupScreenPrint> | null = null;
+  game.scene.userData.films = films; // for the tests
   const paper = setupPaper(game, room, films, (sheet) => cy.take(sheet), { can: () => !!cy.blank(), do: () => { source.take(); } });
   const cy = setupCyanotype(game, films, pocket, rack, {
     zones, uv: true, lamp: (on) => { room.uvLamp(on); silk?.glow(on); }, sinkDepth: 0.1, ownPaper: true, hidePrinter: true,
@@ -114,10 +115,11 @@ export function setupRoomCyanotype(game: Game, room: Room, films: Films) {
         return where === "hand" ? byStage(stage, { blank: "coat", coated: "darkRack", dry: "uv", exposed: "soak", washed: "rack" }) : byStage(where, { table: "coat", drawer: "darkRack", frame: "uv", tray: "soak", held: "soak", line: "rack" });
       }
       if (process === "silk") {
-        const { where, stage, print } = silk!.state();
+        const { where, stage, print, second } = silk!.state();
         if (print) return "rack";
+        if (second && where === "press" && stage === "ready") return "silk";
         if (!gotFilm && (stage === "dry" || where === "unit")) return "desk";
-        return where === "hand" ? byStage(stage, { coated: "darkRack", dry: "uv", exposed: "sink", ready: "silk" }) : byStage(where, { stand: "emulsion", drawer: "darkRack", unit: "uv", sink: "sink", press: "silk" });
+        return where === "hand" ? byStage(stage, { bare: "emulsion", coated: "darkRack", dry: "uv", exposed: "sink", used: "sink", ready: "silk" }) : byStage(where, { stand: "emulsion", drawer: "darkRack", unit: "uv", sink: "sink", press: "silk" });
       }
       return process === "plexi" ? plexi.where() : process === "gel" ? gel.where() : null;
     },

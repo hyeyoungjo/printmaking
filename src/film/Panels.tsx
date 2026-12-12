@@ -68,9 +68,9 @@ const badges = (l: PhotoLayer) => [
   l.look.tones.tone === "threshold" && "Solid",
 ].filter(Boolean).join(", ");
 
-export function LayersPanel({ layers, s, orientation, selectedId, onSelect, onToggle, onMove, onRemove, onAddFiles, onAddPattern, onAddDrawing, canGrid, onGrid }: {
+export function LayersPanel({ layers, s, orientation, selectedId, onSelect, onToggle, onInk, onMove, onRemove, onAddFiles, onAddPattern, onAddDrawing, canGrid, onGrid }: {
   layers: PhotoLayer[]; selectedId: string | null;
-  onSelect: (id: string | null) => void; onToggle: (id: string) => void;
+  onSelect: (id: string | null) => void; onToggle: (id: string) => void; onInk: (id: string) => void;
   onMove: (id: string, dir: 1 | -1) => void; onRemove: (id: string) => void;
   onAddFiles: (f: FileList) => void; onAddPattern: () => void; onAddDrawing: () => void;
   s: Settings;
@@ -101,6 +101,9 @@ export function LayersPanel({ layers, s, orientation, selectedId, onSelect, onTo
               <span className="lname">{l.name}{badges(l) && <em>{badges(l)}</em>}</span>
             </button>
             <span className="layer-tools">
+              {s.process === "screen" && (
+                <button className={`icon ink-pick ink${l.ink ?? 1}`} onClick={() => onInk(l.id)} aria-label={`Colour ${l.ink ?? 1} of the print. Change`} title={`Printed in colour ${l.ink ?? 1}: each colour gets its own film`}>{l.ink ?? 1}</button>
+              )}
               <button className="icon" onClick={() => onToggle(l.id)} aria-label={l.visible ? "Hide" : "Show"} title={l.visible ? "Hide" : "Show"}>
                 {l.visible ? <Eye /> : <EyeOff />}
               </button>
@@ -368,12 +371,15 @@ export function ExportDialog({ s, set, name, job, onClose, onDone }: {
   const [format, setFormat] = useState<"pdf" | "png">("pdf");
   const [dpi, setDpi] = useState<"300" | "600">("300");
   const [strip, setStrip] = useState(false);
-  const [marks, setMarks] = useState(false);
+  const two = s.process === "screen" && job.layers.some((l) => l.ink === 2); // a film for each colour
+  const [which, setWhich] = useState<"1" | "2">("1");
+  const [marks, setMarks] = useState(two); // two films have to be lined up
   const [thumb, setThumb] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEscape(() => !busy && onClose());
-  const full = useMemo(() => ({ ...job, extras: { mirror: s.mirror, strip, marks } }), [job, s.mirror, strip, marks]);
+  const full = useMemo(() => ({ ...job, layers: two ? job.layers.filter((l) => String(l.ink ?? 1) === which) : job.layers, extras: { mirror: s.mirror, strip, marks } }), [job, two, which, s.mirror, strip, marks]);
+  const fileName = two ? `${name} colour ${which}` : name;
 
   // The picture comes from the same drawing code as the file, so it shows the extras too.
   useEffect(() => {
@@ -397,8 +403,8 @@ export function ExportDialog({ s, set, name, job, onClose, onDone }: {
   };
   const save = () => make(async (c) => {
     const blob = format === "pdf" ? await toPdf(c, job.sheetW, job.sheetH) : await toPng(c, Number(dpi));
-    download(blob, name, format);
-    return `Saved ${name}.${format}. Print it at 100% size.`;
+    download(blob, fileName, format);
+    return `Saved ${fileName}.${format}. Print it at 100% size.`;
   });
   const print = () => make(async (c) => {
     printPdf(await toPdf(c, job.sheetW, job.sheetH));
@@ -412,6 +418,11 @@ export function ExportDialog({ s, set, name, job, onClose, onDone }: {
         <div>
           <h2 id="exp-title">Export image</h2>
           <p className="hint">The workbench exactly as it looks, at full size, to print on transparency film.</p>
+          {two && (
+            <Field title="Film">
+              <Segmented label="Film" value={which} onChange={setWhich} options={[["1", "Colour 1"], ["2", "Colour 2"]]} />
+            </Field>
+          )}
           <Field title="Format">
             <Segmented label="Format" value={format} onChange={setFormat} options={[["pdf", "PDF"], ["png", "PNG"]]} />
             <Segmented label="Resolution" value={dpi} onChange={setDpi} options={[["300", "300 dpi"], ["600", "600 dpi"]]} />

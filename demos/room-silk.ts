@@ -2,7 +2,7 @@
 import { chromium } from 'playwright';
 const O = (process.env.OUT ?? '.') + '/', b = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--use-angle=metal'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 760 } }); p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => m.type() === 'error' && console.log('LOG', m.text().slice(0, 300)));
-await p.goto('http://localhost:5179/?room#/studio'); await p.waitForFunction('window.__studio && !document.querySelector(".st-later")', undefined, { timeout: 60000 });
+await p.goto(`http://localhost:5179/?room${process.env.TWO ? '&two' : ''}#/studio`); await p.waitForFunction('window.__studio && !document.querySelector(".st-later")', undefined, { timeout: 60000 });
 let n = 0; const shot = async (name: string) => { await p.waitForTimeout(150); await p.screenshot({ path: `${O}k${String(n++).padStart(2, '0')}-${name}.png` }); if (name === process.env.UNTIL) { await b.close(); process.exit(0); } };
 const wait = (ms: number) => p.waitForTimeout(ms);
 const hud = () => p.evaluate(`JSON.stringify((({ objective, hint, actions, items, mode, meter }) => ({ objective, hint, actions, items, mode, meter }))(__studio.hud))`);
@@ -20,10 +20,10 @@ const mouse = async (a: P3, c: P3) => { const [x0, y0] = await px(...a), [x1, y1
 
 await at(1.7, 1.25, Math.PI / 2, -0.5); await wait(500);
 await act('Print the film'); await wait(3300); await act('Take the film'); await wait(900);
-await at(6.6, 9.4, Math.PI, -0.3); await wait(600); await shot('darkroom');
-await act('Coat the screen'); await wait(1100); await shot('stand'); console.log(await hud());
+const sx = -1.535, sz = -1.72, ox = 1.93, oz = -2.63, qx = 1.56, cz2 = 0.95, my = 0.914;
+const colour = async (first: boolean, ink: string) => {
+await act(first ? 'Coat the screen' : 'on the coating stand'); await wait(1300); await shot('stand'); console.log(await hud());
 await act('scoop coater'); await wait(300);
-const sx = -1.535, sz = -1.72;
 await drag('stand', line([sx, 0.98, sz], [sx, 1.47, sz], 40), 30); await shot('coat1');
 await drag('stand', line([sx, 0.98, sz], [sx, 1.47, sz], 40), 30); await wait(300); await shot('coat2'); console.log(await hud());
 await action('dry'); await wait(1300);
@@ -33,17 +33,21 @@ await act('Lay the film'); await wait(900); await act('Close the lid'); await wa
 await act('Switch on'); await wait(2500); await shot('uv'); await wait(2700); await act('light off'); await wait(300);
 await act('Open the lid'); await wait(900); await shot('exposed'); await act('Take the screen'); await wait(1300); console.log(await hud());
 await act('screen in the sink'); await wait(1500); await shot('washout');
-const ox = 1.93, oz = -2.63;
 for (let k = 0; k < 3; k++) for (let row = 0; row < 8; row++) { const y = 1.12 - row * 0.055; await drag('washout', line([ox - 0.17, y, oz], [ox + 0.17, y, oz], 12), 22); if (k === 0 && row === 3) await shot('spraying'); }
 await wait(300); await shot('washed'); console.log(await hud());
 await action('dry'); await wait(6500);
 await act('Clamp the screen'); await wait(1500); await shot('press'); console.log(await hud());
-await act('red ink'); await wait(300); await act('Lower the screen'); await wait(900); await act('squeegee'); await wait(500); await shot('inked');
-const qx = 1.56, cz2 = 0.95, my = 0.914;
+await act(ink); await wait(300); await act('Lower the screen'); await wait(900); await act('squeegee'); await wait(500); await shot('inked');
 await drag('press', line([qx, my, cz2 - 0.205], [qx, my, cz2 + 0.2], 30), 36); await wait(300); await shot('pulled');
 await act('Lift the screen'); await wait(900); await shot('reveal'); console.log(await hud());
 await act('Take the print'); await wait(1400);
-await at(3.0, 6.6, Math.PI, -0.45); await wait(500); await act('drying rack'); await wait(1800); await shot('finished'); console.log(await hud());
+await at(3.0, 6.6, Math.PI, -0.45); await wait(500); await act('drying rack'); await wait(1800); await shot(first ? 'racked' : 'finished'); console.log(await hud());
+};
+await colour(true, process.env.TWO ? 'yellow ink' : 'red ink');
+if (process.env.TWO) {
+  await act('Take the screen out'); await wait(1500); await act('Wash the screen clean'); await wait(1200); await shot('reclaiming'); await wait(3600); console.log(await hud());
+  await colour(false, 'blue ink');
+}
 const pic = await p.evaluate(`__studio.hud.finished`);
 if (pic) (await import('node:fs')).writeFileSync(O + 'print.jpg', Buffer.from(String(pic).split(',')[1], 'base64')); else console.log('NO PRINT');
 console.log(await p.evaluate(`JSON.stringify(__studio.stats)`));

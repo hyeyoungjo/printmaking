@@ -123,3 +123,9 @@ the gesture, almost no text, sound. Add: a first-person room, and a print at the
   has ground and sky beyond the picture.
 - Not done: a second colour on a screen print (it needs a second film from the editor: one stencil per colour);
   washing the screen after printing; sound checked by ear; a real phone.
+- 2026-12-12 (late): **a screen print in two colours.** In the image editor each layer of a screen print can be given
+  colour 1 or 2 (the round button on its row); the export dialog then makes one film per colour, with registration
+  marks on by default. In the studio the first colour is printed and racked, the screen is taken out, washed back to
+  bare mesh, coated and exposed again with the second film, and the dried print goes back under it for the second
+  ink, which lets a little of the first show through. `TWO=1 npx tsx demos/room-silk.ts` plays it (`?two` makes a
+  second film from the front layer for trying it). The editor does not yet preview the two inks together.

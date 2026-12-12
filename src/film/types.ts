@@ -37,6 +37,7 @@ export interface PhotoLayer {
   flipX: boolean;
   negative: boolean;
   visible: boolean;
+  ink?: 1 | 2; // a screen print in two colours needs a film for each: which one this layer goes on (1 when absent)
   look: LayerLook;
   art?: Art; // a pattern or a drawing; src is the picture made from it
 }

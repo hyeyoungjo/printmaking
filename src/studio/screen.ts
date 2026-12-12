@@ -16,7 +16,7 @@ export class Screen {
   static H = 0.42;
   field: Field;
   group = new THREE.Group(); // lies in its own XY plane, top at +y
-  stage: "bare" | "coated" | "dry" | "exposed" | "washed" | "ready" = "bare";
+  stage: "bare" | "coated" | "dry" | "exposed" | "washed" | "ready" | "used" = "bare"; // used: printed with, to be washed clean
   filmRect: THREE.Vector4;
   /** Ink lying on the mesh between two heights (0..1), and how strongly. */
   ink = { color: { value: new THREE.Color("#1f8a4c") }, range: { value: new THREE.Vector3(0, 0, 0) } };
@@ -91,6 +91,8 @@ export class Screen {
     u.at.value.copy(at); u.size.value.set(Screen.W, Screen.H); u.power.value = power; u.tick.value = this.tick++ * 0.137;
     this.field.step(this.r, passes!.spray);
   }
+  /** Washed back to bare mesh, for the next stencil. */
+  reclaim() { this.field.fill(this.r, 0, 0, 0, 0); this.ink.range.value.set(0, 0, 0); this.stage = "bare"; }
   measure() { const [emulsion, wet, dose, open] = this.field.average(this.r); return { emulsion, wet, dose, open }; }
 }
 
@@ -101,6 +103,7 @@ export class Print {
   readonly w: number;
   readonly h: number;
   color = { value: new THREE.Color("#1f8a4c") };
+  color2 = { value: new THREE.Color("#d8432b") }; // a second colour, printed over the first
   inked = false;
   /** This paper's place under the mesh, in the mesh's own 0..1. */
   rect: THREE.Vector4;
@@ -120,9 +123,10 @@ export class Print {
     const mat = new THREE.MeshStandardMaterial({ map: this.field.tex, roughness: 0.93, bumpMap: Print.bump, bumpScale: 0.6, side: THREE.DoubleSide, envMapIntensity: 0.25 });
     mat.onBeforeCompile = (s) => {
       s.uniforms.uInk = this.color;
+      s.uniforms.uInk2 = this.color2;
       s.fragmentShader = s.fragmentShader
-        .replace("#include <common>", `#include <common>\nuniform vec3 uInk; float gInk = 0.0;\n${LIN}`)
-        .replace("#include <map_fragment>", "gInk = gl_FrontFacing ? texture2D(map, vMapUv).r : 0.0; diffuseColor.rgb = mix(lin(vec3(0.957, 0.945, 0.902)), lin(uInk), gInk);")
+        .replace("#include <common>", `#include <common>\nuniform vec3 uInk, uInk2; float gInk = 0.0;\n${LIN}`)
+        .replace("#include <map_fragment>", "vec4 inks = gl_FrontFacing ? texture2D(map, vMapUv) : vec4(0.0); gInk = max(inks.r, inks.g); diffuseColor.rgb = mix(lin(vec3(0.957, 0.945, 0.902)), lin(uInk), inks.r); diffuseColor.rgb = mix(diffuseColor.rgb, lin(uInk2) * mix(vec3(1.0), diffuseColor.rgb, 0.35), inks.g);")
         .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.42, gInk);");
     };
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(this.w, this.h), mat);
@@ -130,15 +134,15 @@ export class Print {
     this.mesh.onBeforeRender = () => { mat.map = this.field.tex; };
   }
   /** The blade crossed the mesh from one height to another with ink in front of it. */
-  pull(screen: Screen, lo: number, hi: number, transfer: number, patchy: number) {
+  pull(screen: Screen, lo: number, hi: number, transfer: number, patchy: number, second = false) {
     const u = passes!.print.u;
-    u.mesh.value = screen.field.tex; u.rect.value.copy(this.rect); u.lo.value = lo; u.hi.value = hi; u.transfer.value = transfer; u.patchy.value = patchy; u.seed.value = Math.random() * 50;
+    u.mesh.value = screen.field.tex; u.rect.value.copy(this.rect); u.lo.value = lo; u.hi.value = hi; u.transfer.value = transfer; u.patchy.value = patchy; u.seed.value = Math.random() * 50; u.second.value = second ? 1 : 0;
     this.field.step(this.r, passes!.print);
     this.inked = true;
   }
   picture(width = 900) {
     const h = Math.round((width * this.h) / this.w), rt = new THREE.WebGLRenderTarget(width, h, { depthBuffer: false }), u = passes!.picture.u;
-    u.prev.value = this.field.tex; u.paper.value = PAPER; u.ink.value = this.color.value;
+    u.prev.value = this.field.tex; u.paper.value = PAPER; u.ink.value = this.color.value; u.ink2.value = this.color2.value;
     passes!.picture.run(this.r, rt);
     const px = new Uint8Array(width * h * 4);
     this.r.readRenderTargetPixels(rt, 0, 0, width, h, px);

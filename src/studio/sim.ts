@@ -215,7 +215,7 @@ void main() {
 
 /** Ink pushed through the open mesh onto the paper below, in the band the blade just crossed. r: ink on the paper. */
 export const printPass = () => new Pass(/* glsl */ `
-varying vec2 vUv; uniform sampler2D prev, mesh; uniform vec4 rect; uniform float lo, hi, transfer, patchy, seed;
+varying vec2 vUv; uniform sampler2D prev, mesh; uniform vec4 rect; uniform float lo, hi, transfer, patchy, seed, second;
 ${NOISE}
 void main() {
   vec4 s = texture2D(prev, vUv);
@@ -225,16 +225,20 @@ void main() {
   float band = step(lo, m.y) * (1.0 - step(hi, m.y)); // each piece of the pull ends where the next begins
   float n = vnoise(vec2(m.x * 260.0, m.y * 30.0 + seed)) * 0.6 + vnoise(m * 90.0 + seed) * 0.4;
   float t = transfer * (1.0 - patchy * smoothstep(0.3, 0.7, n)) * (0.93 + 0.07 * vnoise(m * 700.0));
-  s.r = min(1.0, s.r + open * band * t * (1.0 - s.r * 0.55));
+  if (second > 0.5) s.g = min(1.0, s.g + open * band * t * (1.0 - s.g * 0.55)); // g: the second colour, over the first
+  else s.r = min(1.0, s.r + open * band * t * (1.0 - s.r * 0.55));
   gl_FragColor = s;
-}`, { prev: { value: null }, mesh: { value: null }, rect: { value: new THREE.Vector4(0, 0, 1, 1) }, lo: { value: 0 }, hi: { value: 0 }, transfer: { value: 1 }, patchy: { value: 0 }, seed: { value: 0 } });
+}`, { prev: { value: null }, mesh: { value: null }, rect: { value: new THREE.Vector4(0, 0, 1, 1) }, lo: { value: 0 }, hi: { value: 0 }, transfer: { value: 1 }, patchy: { value: 0 }, seed: { value: 0 }, second: { value: 0 } });
 
 /** A screen print as a flat picture, for saving. */
 export const inkPicturePass = () => new Pass(/* glsl */ `
-varying vec2 vUv; uniform sampler2D prev; uniform vec3 paper, ink;
+varying vec2 vUv; uniform sampler2D prev; uniform vec3 paper, ink, ink2;
 ${NOISE}
 void main() {
-  float c = texture2D(prev, vUv).r;
-  vec3 col = mix(pow(paper, vec3(2.2)), pow(ink, vec3(2.2)) * (0.94 + 0.1 * vnoise(vUv * 500.0)), c) * (0.97 + 0.06 * vnoise(vUv * 700.0));
+  vec4 st = texture2D(prev, vUv);
+  float c = st.r;
+  vec3 col = mix(pow(paper, vec3(2.2)), pow(ink, vec3(2.2)) * (0.94 + 0.1 * vnoise(vUv * 500.0)), c);
+  col = mix(col, pow(ink2, vec3(2.2)) * mix(vec3(1.0), col, 0.35) * (0.94 + 0.1 * vnoise(vUv * 430.0)), st.g); // ink is a little see-through: the first colour shows in the second
+  col *= 0.97 + 0.06 * vnoise(vUv * 700.0);
   gl_FragColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
-}`, { prev: { value: null }, paper: { value: new THREE.Color("#f4f1e6") }, ink: { value: new THREE.Color("#1f8a4c") } });
+}`, { prev: { value: null }, paper: { value: new THREE.Color("#f4f1e6") }, ink: { value: new THREE.Color("#1f8a4c") }, ink2: { value: new THREE.Color("#d8432b") } });

@@ -33,7 +33,10 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
   const say = (text: string) => opts.words?.[text] ?? text;
   let unitGlow: (on: number) => void = () => {}, printInHand: () => boolean = () => false;
   const { mats } = game.world, r = game.renderer, { W, H } = Screen;
-  const filmTex = new THREE.CanvasTexture(films.film);
+  // One film for each colour. `plate` is the colour being worked on: 0, then 1 when there is a second.
+  const filmTexes = films.plates.map((c) => new THREE.CanvasTexture(c)), clearTexes = films.plates.map((c) => { const t = new THREE.CanvasTexture(inkOnClear(c)); t.colorSpace = THREE.SRGBColorSpace; return t; });
+  let plate = 0, waiting: Print | null = null, reclaiming = false; // waiting: the first colour, dry on the rack, to be printed on again
+  const two = films.plates.length > 1;
   const screen = new Screen(r, films.aspect, mats.steel);
   const q = { where: "stand" as "stand" | "hand" | "drawer" | "unit" | "sink" | "press" };
   const goal = (objective: string, step: number) => game.setHud({ objective: say(objective), progress: { ...game.hud.progress, silk: step } });
@@ -68,7 +71,7 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
     const stand: Station = {
       name: "emulsion", width: 0.56, eye: v3(at.x - 0.78, 1.34, at.z), look: v3(at.x, 1.19, at.z),
       hint: () => (q.where !== "stand" ? "The coating stand." : !c.held ? "Pick up the scoop coater: it is full of photo emulsion." : "Press the coater to the bottom of the mesh and pull it up slowly, all the way to the top. Twice makes a stronger stencil."),
-      enter: () => { Z.feet(game, at.x - 0.9, at.z, -Math.PI / 2); actions(); },
+      enter: () => { Z.feet(game, at.x - 0.9, at.z, -Math.PI / 2); if (inHand("bare")) { q.where = "stand"; game.give(screen.group, lean, v3(0, 0, 0), FLAT, 1, 0.55, () => { sfx.set(); game.refreshHint(); }); } actions(); },
       leave: () => { c.held = c.down = false; coater.position.set(0, restY, 0.03); coater.rotation.x = 0; hiss("coater", 0); },
       pointer: (type, ray) => {
         if (!c.held) return false;
@@ -100,7 +103,7 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
         goal("Dry the screen flat, in the dark drawers", 2);
       },
     };
-    Z.stand(game, screen.group, stand, () => (q.where === "stand" && (screen.stage === "bare" || screen.stage === "coated") ? "Coat the screen with emulsion" : null));
+    Z.stand(game, screen.group, stand, () => (q.where === "stand" && (screen.stage === "bare" || screen.stage === "coated") ? "Coat the screen with emulsion" : inHand("bare") ? "Put the screen on the coating stand" : null));
     game.add({ obj: coater, label: () => (game.station === stand && !c.held && q.where === "stand" ? "Pick up the scoop coater" : null), use: () => { c.held = true; sfx.set(); game.refreshHint(); } });
     game.ticks.push((dt) => {
       if (!c.held) return false;
@@ -209,6 +212,7 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
         const what = step();
         if (what === "Lay the film on the glass") {
           u.film = true; pocket.film = false; pocket.show();
+          (film.material as THREE.MeshStandardMaterial).map = clearTexes[plate];
           film.visible = true;
           sfx.paper();
           // the film goes under the mesh: lift the screen, slide it in, set the screen down on it
@@ -248,7 +252,7 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
       if (u.minutes < 5 && u.minutes + dt >= 5) sfx.ding(); // the unit's timer
       u.minutes += dt;
       u.acc += dt;
-      if (u.acc > 0.25) { screen.expose(u.acc * 0.1, u.film ? filmTex : null); u.acc = 0; }
+      if (u.acc > 0.25) { screen.expose(u.acc * 0.1, u.film ? filmTexes[plate] : null); u.acc = 0; }
       if (game.station === light) game.setHud({ meter: { label: "Under the light", value: `${Math.floor(u.minutes)} min` } });
       return true;
     });
@@ -288,10 +292,22 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
       enter: () => {
         Z.feet(game, at.x, at.z + 1.1, 0);
         if (inHand("exposed")) { q.where = "sink"; game.give(screen.group, lean, v3(0, 0, 0), FLAT, 1, 0.55, () => { sfx.set(); actions(); game.refreshHint(); }); }
+        if (inHand("used")) { // ink and stencil both come off: the mesh is bare again
+          q.where = "sink"; reclaiming = true;
+          game.give(screen.group, lean, v3(0, 0, 0), FLAT, 1, 0.55, () => {
+            hiss("spray", 0.13, 5200, 0.4, "highpass"); hiss("sprayLow", 0.06, 800, 0.7);
+            game.later(10, "Ten minutes of scrubbing later", () => {}, () => {
+              hiss("spray", 0); hiss("sprayLow", 0);
+              screen.reclaim(); reclaiming = false;
+              carry(); game.stepBack();
+              goal(say("Coat the clean screen again, for the second colour"), 1);
+            });
+          });
+        }
       },
       leave: () => { w.spraying = false; drops.visible = false; hiss("spray", 0); hiss("sprayLow", 0); },
       pointer: (type, ray) => {
-        if (q.where !== "sink") return false;
+        if (q.where !== "sink" || reclaiming) return false;
         ray = Z.ray(ray);
         plane.setFromNormalAndCoplanarPoint(v3(0, 0, 1).transformDirection(lean.matrixWorld), lean.getWorldPosition(v3(0, 0, 0)));
         if (!ray.intersectPlane(plane, hit)) return false;
@@ -315,7 +331,7 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
         });
       },
     };
-    Z.stand(game, back, sink, () => (inHand("exposed") ? "Stand the screen in the sink" : q.where === "sink" ? "Go to the washout" : null));
+    Z.stand(game, back, sink, () => (inHand("exposed") ? "Stand the screen in the sink" : inHand("used") ? "Wash the screen clean" : q.where === "sink" ? "Go to the washout" : null));
     game.ticks.push((dt) => {
       drops.visible = w.spraying;
       hiss("spray", w.spraying ? 0.13 : 0, 5200, 0.4, "highpass");
@@ -396,7 +412,15 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
         : p.down ? "Lift the screen and look." : print.inked ? "Take the print to the rack." : p.ink > 0.02 && !p.flooded ? "A flood stroke: with the screen up, push the ink from the near edge back to the top." : "Lower the screen."),
       enter: () => {
         Z.feet(game, at.x, centerZ + 0.9, 0);
-        if (inHand("ready")) { q.where = "press"; game.give(screen.group, armFlat, v3(0, 0, 0), FLAT, 1, 0.55, () => { sfx.clip(); game.refreshHint(); }); }
+        if (inHand("ready")) {
+          q.where = "press"; game.give(screen.group, armFlat, v3(0, 0, 0), FLAT, 1, 0.55, () => { sfx.clip(); game.refreshHint(); });
+          p.ink = 0; p.flooded = false;
+          if (waiting) { // the first colour, dry now, goes back where it lay: the same corners, so the colours meet
+            print.mesh.removeFromParent(); print.dispose();
+            print = waiting; waiting = null; print.inked = false;
+            game.give(print.mesh, paperSpot, v3(0, 0, 0), FLAT, 1, 0.8, () => sfx.paper());
+          }
+        }
       },
       leave: () => { if (p.held) { p.held = p.pressing = false; rest(); } hiss("squeegee", 0); },
       pointer: (type, ray) => {
@@ -413,8 +437,8 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
           if (pushes) {
             if (p.down && dv < 0) {
               const hi = Math.min(p.lastV, p.inkV + 0.03), patchy = Math.min(1, Math.max(0, (speed - 0.55) / 0.7)) + (p.ink < 0.25 ? 0.5 : 0);
-              print.color.value.copy(beadMat.color);
-              print.pull(screen, v, hi, (p.flooded ? 1 : 0.9) * (speed < 0.06 ? 1.15 : 1), Math.min(1, patchy));
+              (plate === 1 ? print.color2 : print.color).value.copy(beadMat.color);
+              print.pull(screen, v, hi, (p.flooded ? 1 : 0.9) * (speed < 0.06 ? 1.15 : 1), Math.min(1, patchy), plate === 1);
               p.ink = Math.max(0, p.ink - Math.abs(dv) * 0.22);
               p.lowest = Math.min(p.lowest, v);
               if (v < 0.12) { p.flooded = false; game.refreshHint(); }
@@ -431,6 +455,11 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
       action: (id) => { if (id === "rest") { p.held = p.pressing = false; rest(); actions(); game.refreshHint(); } },
     };
     Z.stand(game, bar, press, () => (inHand("ready") ? "Clamp the screen in the press" : q.where === "press" ? "Go to the press" : null));
+    game.add({ obj: screen.group, reach: 2.4, label: () => (two && plate === 1 && waiting && q.where === "press" && !p.held && !p.busy ? "Take the screen out to wash it" : null), use: () => {
+      screen.stage = "used"; screen.ink.range.value.set(0, 0, 0); p.ink = 0; bead.visible = false;
+      sfx.clip(); carry();
+      if (game.station === press) game.stepBack();
+    } });
     game.add({
       obj: screen.group, label: () => (game.station === press && q.where === "press" && !p.moving && !p.pressing ? (p.down ? "Lift the screen" : "Lower the screen") : null),
       use: () => swing(!p.down),
@@ -487,16 +516,23 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
         if (kept.length > 5) { const old = kept.shift()!; old.mesh.removeFromParent(); old.dispose(); }
         game.give(done.mesh, rack.shelf(), v3(0, 0, 0), FLAT, 1, 0.6, () => {
           sfx.paper();
-          game.setHud({ finished: done.picture() });
-          done.field.freeze();
           print = new Print(r, films.aspect);
           paperSpot.add(print.mesh);
           p.busy = false;
-          goal("Pull another: flood the ink back, lower the screen, pull", 7);
+          if (two && plate === 0) { // one colour down: it dries while the screen is made again for the other
+            kept.pop(); waiting = done; plate = 1; print.mesh.visible = false;
+            goal(say("Second colour: take the screen out of the press and wash it clean at the sink"), 7);
+            game.wake(1);
+            return;
+          }
+          plate = 0;
+          game.setHud({ finished: done.picture() });
+          done.field.freeze();
+          goal(two ? "Two colours, one print. For another, wash the screen and start again" : "Pull another: flood the ink back, lower the screen, pull", 7);
           game.wake(1);
         });
       },
     });
   }
-  return { glow: (on: number) => unitGlow(on), state: () => ({ where: q.where, stage: screen.stage, print: printInHand() }) };
+  return { glow: (on: number) => unitGlow(on), state: () => ({ where: q.where, stage: screen.stage, print: printInHand(), second: plate === 1 && !!waiting }) };
 }

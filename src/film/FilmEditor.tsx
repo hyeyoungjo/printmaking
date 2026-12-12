@@ -321,6 +321,7 @@ export default function FilmEditor({ project }: { project?: Project }) {
 
       <LayersPanel layers={layers} s={s} orientation={sheet.orientation} selectedId={selectedId}
         onSelect={setSelectedId}
+        onInk={(id) => updateSheet((sh) => ({ ...sh, layers: sh.layers.map((l) => (l.id === id ? { ...l, ink: l.ink === 2 ? 1 : 2 } : l)) }))}
         onToggle={(id) => updateSheet((sh) => regrid({ ...sh, layers: sh.layers.map((l) => (l.id === id ? { ...l, visible: !l.visible } : l)) }))}
         onMove={move} onRemove={remove} onAddFiles={(f) => { addFiles(f); setTab("edit"); }} onAddPattern={() => { addPattern(); setTab("edit"); }} onAddDrawing={() => { addDrawing(); setTab("edit"); }} canGrid={!sheet.auto} onGrid={() => updateSheet((sh) => gridSheet(sh, s.paper))} />
 
