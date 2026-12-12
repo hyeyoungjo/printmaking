@@ -1,7 +1,7 @@
 // Shared helpers for a scripted, narrated demo video (Playwright + the installed Google Chrome).
 // Copy to <app>/demos/lib.ts, put check_take.py next to it, and set DEMO_URL / OUT below.
 // Run one demo:  npx tsx demos/<name>.demo.ts   (the app's dev server must be running)
-// Reference use: IRB-tool web/demos/00-overview.demo.ts (github.com/hyeyoungjo/IRB-tool).
+// Reference use: IRB-tool web/demos/image-editor.demo.ts (github.com/hyeyoungjo/IRB-tool).
 import { chromium, type Locator, type Page } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

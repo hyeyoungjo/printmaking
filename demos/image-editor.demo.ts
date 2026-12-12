@@ -5,7 +5,7 @@ import { record } from './lib.ts';
 const PHOTO = resolve(import.meta.dirname, '../public/samples/haru-and-me.jpg');
 const T = '/demos/teaser/';
 
-await record('00-overview', async (d) => {
+await record('image-editor', async (d) => {
   const { page } = d, u = ui(page);
   const eye = (name: string) => u.layer(name).locator('.layer-tools button').first().dispatchEvent('click');
   // The finished artwork, taken back to color with only its first layers showing
