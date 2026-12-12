@@ -3,12 +3,12 @@
 import { chromium } from 'playwright';
 const O = (process.env.OUT ?? '.') + '/';
 const b = await chromium.launch({ channel: 'chrome', args: process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--use-angle=metal'] });
-const p = await (await b.newContext({ viewport: { width: 1280, height: 760 } })).newPage();
+const p = await (await b.newContext({ viewport: { width: 1280, height: 760 }, deviceScaleFactor: Number(process.env.SCALE ?? 1) })).newPage();
 p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log('LOG', m.text().slice(0, 400)));
 await p.goto('http://localhost:5179/#/studio');
 await p.getByRole('button', { name: 'Walk in' }).click({ timeout: 20000 });
 let n = 0;
-const shot = async (name: string) => { await p.waitForTimeout(120); await p.screenshot({ path: `${O}${String(n++).padStart(2, '0')}-${name}.png` }); };
+const shot = async (name: string) => { await p.waitForTimeout(120); await p.screenshot({ path: `${O}${String(n++).padStart(2, '0')}-${name}.png` }); if (name === process.env.UNTIL) { await b.close(); process.exit(0); } };
 const wait = (ms: number) => p.waitForTimeout(ms);
 const act = async (re: string) => { const r = await p.evaluate(`(() => { const g = window.__studio, h = g.hots.find((h) => new RegExp(${JSON.stringify(re)}).test(h.label() ?? '')); if (!h) return 'NO ' + ${JSON.stringify(re)} + ' among: ' + g.hots.map((h) => h.label()).filter(Boolean).join(' | '); h.use(); g.refreshHint(); return 'ok'; })()`); if (r !== 'ok') console.log(r); };
 const ptr = (type: string, x: number, y: number, z: number) => p.evaluate(`(() => { const g = window.__studio, R = g.ray.ray.constructor, c = g.camera.position; const d = c.clone().set(${x}, ${y}, ${z}).sub(c).normalize(); return g.station.pointer(${JSON.stringify(type)}, new R(c.clone(), d), {}); })()`);

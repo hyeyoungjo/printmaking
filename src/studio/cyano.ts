@@ -171,10 +171,16 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean) {
 
   // a hake brush: wide, soft, and thirsty
   const brush = new THREE.Group(), lean = new THREE.Group();
-  const hair = std("#e9dcc0", 0.9);
-  lean.add(box(0.07, 0.045, 0.009, hair, 0, 0.0225, 0));
-  lean.add(box(0.074, 0.02, 0.012, mats.wood, 0, 0.055, 0));
-  lean.add(box(0.04, 0.13, 0.011, mats.wood, 0, 0.13, 0));
+  const hair = std(label(64, 64, (c, w, h) => {
+    c.fillStyle = "#fff"; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) { c.strokeStyle = `rgba(90,70,40,${0.08 + (i % 5) * 0.04})`; c.lineWidth = 0.6; c.beginPath(); c.moveTo((i * 37) % w, 0); c.lineTo((i * 37) % w + ((i % 3) - 1), h); c.stroke(); }
+  }), 0.9, 0, { color: "#e9dcc0" });
+  const tuft = box(0.07, 0.046, 0.008, hair, 0, 0.023, 0);
+  lean.add(tuft);
+  lean.add(box(0.076, 0.034, 0.013, mats.wood, 0, 0.062, 0));
+  for (const hx of [-0.024, 0, 0.024]) lean.add(box(0.004, 0.004, 0.0135, mats.black, hx, 0.056, 0, false)); // the stitching that holds the hair
+  const grip = box(0.03, 0.11, 0.012, mats.wood, 0, 0.134, 0);
+  lean.add(grip);
   lean.rotation.x = 0.62;
   brush.add(lean);
   const restAt = v3(tableAt.x + 0.4, TABLE_H + 0.012, tableAt.z - 0.16);
@@ -472,22 +478,22 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean) {
     const rect = new THREE.Vector4((1 - q.sheet.w / IN) / 2, (1 - q.sheet.h / IN) / 2, q.sheet.w / IN, q.sheet.h / IN);
     const wu = {
       wave: { value: waves?.tex ?? null }, hasWave: { value: waves ? 1 : 0 }, sheet: { value: null as THREE.Texture | null }, hasSheet: { value: 0 }, rect: { value: rect },
-      ox: { value: 0 }, over: { value: 0 }, time: { value: 0 }, running: { value: 0 }, lamp: { value: v3(1.2, 2.05, -1.9) },
+      ox: { value: 0 }, over: { value: 0 }, time: { value: 0 }, running: { value: 0 }, lamp: { value: v3(1.2, 2.05, -1.9) }, pourAt: { value: pourUv },
     };
     const water = new THREE.Mesh(new THREE.PlaneGeometry(IN, IN), new THREE.ShaderMaterial({
       uniforms: wu,
       vertexShader: "varying vec2 vUv; varying vec3 vWorld; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
       fragmentShader: /* glsl */ `
 varying vec2 vUv; varying vec3 vWorld;
-uniform sampler2D wave, sheet; uniform vec4 rect; uniform float hasWave, hasSheet, ox, over, time, running; uniform vec3 lamp;
+uniform sampler2D wave, sheet; uniform vec4 rect; uniform float hasWave, hasSheet, ox, over, time, running; uniform vec3 lamp; uniform vec2 pourAt;
 ${SHEET_GLSL} ${NOISE}
 float height(vec2 p) { return hasWave > 0.5 ? texture2D(wave, p).r : 0.0; }
 void main() {
   float e = 1.0 / 128.0, h = height(vUv), hl = height(vUv - vec2(e, 0.0)), hr = height(vUv + vec2(e, 0.0)), hd = height(vUv - vec2(0.0, e)), hu = height(vUv + vec2(0.0, e));
-  vec2 slope = vec2(hr - hl, hu - hd) * 9.0;
+  vec2 slope = vec2(hr - hl, hu - hd) * 30.0;
   slope += (vec2(vnoise(vUv * 14.0 + time * 1.3), vnoise(vUv * 14.0 - time * 1.1 + 5.0)) - 0.5) * (0.04 + 0.1 * running); // never glass-still
   vec3 n = normalize(vec3(-slope.x, 1.0, slope.y));
-  vec2 under = vUv + slope * 0.045; // what is below, bent by the surface
+  vec2 under = vUv + clamp(slope, -0.6, 0.6) * 0.05; // what is below, bent by the surface
   vec3 base = lin(vec3(0.95, 0.95, 0.92));
   float rim = min(min(under.x, 1.0 - under.x), min(under.y, 1.0 - under.y));
   base *= 0.82 + 0.18 * smoothstep(0.0, 0.07, rim); // the tray's walls shade its floor
@@ -499,12 +505,16 @@ void main() {
   float dye = hasWave > 0.5 ? texture2D(wave, under).b : 0.0;
   base *= mix(vec3(1.0), lin(vec3(0.88, 0.9, 0.36)), min(1.0, dye * 1.5));
   base *= vec3(0.93, 0.97, 0.985);
-  base *= 1.0 + clamp(((hl + hr + hu + hd) * 0.25 - h) * 26.0, -0.25, 0.5); // light gathered and spread by the ripples
+  base *= 1.0 + clamp(((hl + hr + hu + hd) * 0.25 - h) * 90.0, -0.3, 0.7); // light gathered and spread by the ripples
   vec3 V = normalize(cameraPosition - vWorld), L = normalize(lamp - vWorld);
   float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
   vec3 col = base * 0.95;
   col = mix(col, vec3(0.75, 0.74, 0.7), fres * 0.6);
-  col += vec3(1.0, 0.95, 0.85) * pow(max(dot(n, normalize(L + V)), 0.0), 260.0) * 3.0;
+  float gl = max(dot(n, normalize(L + V)), 0.0);
+  col += vec3(1.0, 0.95, 0.85) * (pow(gl, 300.0) * 3.5 + pow(gl, 40.0) * 0.16);
+  // where the stream lands: a ring of froth
+  float dp = length(vUv - pourAt);
+  col = mix(col, vec3(0.97), running * smoothstep(0.075, 0.0, dp) * (0.35 + 0.65 * vnoise(vUv * 90.0 + time * 9.0)) * 0.85);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -610,8 +620,8 @@ void main() {
         u.px.value.set(1 / 128, 1 / 128);
         u.at.value.copy(s.at); u.pour.value.copy(pourUv);
         s.flip = -s.flip;
-        u.push.value = stir > 0.002 ? Math.min(0.03, stir * 0.5) * s.flip : 0;
-        u.pourPush.value = s.tap ? 0.014 : 0;
+        u.push.value = stir > 0.002 ? Math.min(0.05, stir * 0.9) * s.flip : 0;
+        u.pourPush.value = s.tap ? 0.03 : 0;
         u.dye.value = inTrayNow ? Math.min(0.05, stir * 0.5) * s.stain * 3 + (s.tap ? 0.004 : 0.0008) * s.stain : 0;
         u.fresh.value = s.tap ? 1 : 0;
         u.time.value = wu.time.value;

@@ -94,11 +94,12 @@ void main() {
   float bundle = vnoise(vec2(u * 46.0, seed * 9.1 + along * 14.0)) * 0.5 + vnoise(vec2(u * 13.0, seed * 3.3 + along * 5.0)) * 0.5; // tufts of hair, shifting as it drags
   float tooth = vnoise(p * 1400.0);
   float hold = load * 2.4 + 0.12 - bundle * 0.85 - tooth * 0.45 * (1.0 - load); // even while it is full, streaky as it empties
-  float dep = smoothstep(0.0, 0.22, hold) * inside * (0.5 + 0.5 * load);
+  float dep = smoothstep(0.0, 0.22, hold) * inside * (0.6 + 0.4 * load);
+  dep *= 0.8 + 0.2 * vnoise(vec2(u * 120.0, along * 40.0 + seed)); // every hair leaves its own faint line
   dep *= 1.0 + load * 0.3 * smoothstep(0.75, 1.0, abs(u - 0.5) * 2.0); // a loaded brush leaves a ridge at its edges
-  float coat = s.r + dep * amount * (1.0 - s.r * 0.75);
+  float coat = s.r + dep * amount * (1.0 - s.r * 0.9);
   gl_FragColor = vec4(min(coat, 1.0), max(s.g, step(0.03, dep)), s.b, s.a);
-}`, { prev: { value: null }, a: { value: new THREE.Vector2() }, b: { value: new THREE.Vector2() }, size: { value: new THREE.Vector2(1, 1) }, width: { value: 0.07 }, load: { value: 1 }, seed: { value: 0 }, amount: { value: 0.72 } });
+}`, { prev: { value: null }, a: { value: new THREE.Vector2() }, b: { value: new THREE.Vector2() }, size: { value: new THREE.Vector2(1, 1) }, width: { value: 0.07 }, load: { value: 1 }, seed: { value: 0 }, amount: { value: 0.86 } });
 
 /** Time passing on a sheet: fresh liquid creeps outward for a moment, wetness leaves at `dry` per second. */
 export const settlePass = () => new Pass(/* glsl */ `
@@ -158,7 +159,7 @@ vec3 sheetTint(vec4 s, float ox, float over) {
   vec3 blue = mix(vec3(1.0), lin(vec3(0.62, 0.76, 0.86)), smoothstep(0.0, 0.22, d));
   blue = mix(blue, lin(vec3(0.17, 0.44, 0.65)), smoothstep(0.12, 0.6, d));
   blue = mix(blue, mix(lin(vec3(0.09, 0.30, 0.52)), lin(vec3(0.045, 0.17, 0.36)), ox), smoothstep(0.5, 1.0, d));
-  return mix(blue, mix(vec3(1.0), pre, min(1.0, coat * 1.05)), stain);
+  return mix(blue, mix(vec3(1.0), pre, min(1.0, coat * 1.2)), stain);
 }`;
 
 /** The sheet as a flat picture, for saving. */
