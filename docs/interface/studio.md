@@ -49,6 +49,11 @@ the gesture, almost no text, sound. Add: a first-person room, and a print at the
 - **Plan**: the user's own sketch of their class studio (2026-12-12): worktops and sinks along the walls, a towel table
   between the two sinks for blotting paper, the press, six tables in the middle, racks and the UV unit by the curtain
   door, and a darkroom behind it. Three of the six middle tables are left empty for processes not learned yet.
+- **Paper is made, not given**: sheets come out of the flat drawers under the tables and are torn to size against a
+  ruler, which leaves the soft deckle edge of printmaking paper. It is the first step of every process, and the torn
+  edge stays on the finished print.
+- Coating can be done with a hake brush (streaks, rough edge) or a foam brush (smooth, thin).
+- Simple tools are modelled in code from the user's photos (`src/studio/props/`); complex ones come from Tripo.
 - Models come from pictures the user has approved, one object per picture (`studio-props/`, not in git).
 
 ## How it is built
