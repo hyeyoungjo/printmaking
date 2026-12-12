@@ -1,0 +1,10 @@
+import { chromium } from 'playwright';
+const OUT = process.env.OUT ?? '/tmp';
+const b = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--use-angle=metal'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 760 } }); p.on('pageerror', (e) => console.log('ERR', e.message));
+await p.goto('http://localhost:5179/?room#/studio'); await p.waitForFunction('window.__studio && !document.querySelector(".st-later")', undefined, { timeout: 60000 });
+const act = (re: string) => p.evaluate(`(() => { const g = __studio, h = g.hots.find((h) => new RegExp(${JSON.stringify(re)}).test(h.label() ?? '')); if (!h) return false; h.use(); return true; })()`);
+await act('Print the film'); await p.waitForTimeout(3400); await act('Take the film'); await p.waitForTimeout(1200);
+await p.evaluate(`(() => { const g = __studio; g.pos.set(1.6 - 5.6, 0, 6.9 - 4.25); g.yaw = -0.75; g.pitch = -0.2; g.wake(1); })()`); await p.waitForTimeout(800);
+await p.screenshot({ path: `${OUT}/film.png` });
+await b.close();

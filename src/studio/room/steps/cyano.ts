@@ -1,5 +1,7 @@
 // The cyanotype in this room. The steps themselves are the ones written for the first studio; here each is given its
 // place: the desk, the darkroom counter, the dark rack, the UV lamp, the paper bath, the drying rack.
+import { buildGlove } from "../glove";
+import { CLOTH, sleeve } from "../hands";
 import * as THREE from "three";
 import { setupCyanotype, type Zone } from "../../cyano";
 import { setupScreenPrint } from "../../silk";
@@ -36,14 +38,25 @@ function zone(game: Game, M: THREE.Matrix4, turn: number): Zone {
 const move = (x: number, y: number, z: number, turn = 0, fromX = 0, fromZ = 0) => new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(turn)).multiply(new THREE.Matrix4().makeTranslation(-fromX, 0, -fromZ));
 
 export function setupRoomCyanotype(game: Game, room: Room, films: Films) {
-  // The film, once printed, is in your left hand wherever you go, until it lies on something.
+  // The film, once printed, is carried in your left hand from the printer to where it is exposed. After that it lives
+  // in the apron pocket: still yours to use again, but not held up in front of you for the rest of the day.
   const filmTex = new THREE.CanvasTexture(inkOnClear(films.film)), fw = films.aspect >= 1 ? 0.2 : 0.2 * films.aspect, fh = films.aspect >= 1 ? 0.2 / films.aspect : 0.2;
   filmTex.colorSpace = THREE.SRGBColorSpace;
   const inHand = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshStandardMaterial({ map: filmTex, transparent: true, roughness: 0.15, side: THREE.DoubleSide }));
   inHand.position.set(-0.4, -0.2, -0.62); inHand.rotation.set(-0.9, 0.5, 0.1); inHand.visible = false; inHand.renderOrder = 2;
   game.camera.add(inHand);
-  let gotFilm = false;
-  const pocket: Pocket = { film: false, show: () => { if (pocket.film) gotFilm = true; inHand.visible = pocket.film; game.wake(); } };
+  { // the left hand that holds it: fingers under the near edge, thumb on top, the sleeve running back out of sight
+    const left = buildGlove(true), seat = left.hold("flat"), at = new THREE.Vector3(-fw / 2 + 0.035, -fh / 2 + 0.05, 0);
+    left.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1)));
+    left.group.position.copy(at).sub(seat.applyQuaternion(left.group.quaternion));
+    const arm = sleeve(0.05, 0.036, CLOTH()), band = sleeve(0.037, 0.034, new THREE.MeshStandardMaterial({ color: "#e9e5dd", roughness: 1, side: THREE.DoubleSide }));
+    arm.lay(new THREE.Vector3(0.05, -0.36, -0.03), new THREE.Vector3(0, -0.012, 0)); band.lay(new THREE.Vector3(0.006, -0.04, -0.003), new THREE.Vector3(0, -0.004, 0));
+    left.group.add(arm.mesh, band.mesh);
+    inHand.add(left.group);
+  }
+  let gotFilm = false, putAway = false;
+  const pocket: Pocket = { film: false, show: () => { if (pocket.film) gotFilm = true; else if (gotFilm) putAway = true; game.wake(); } };
+  game.ticks.push(() => { const see = pocket.film && !putAway && game.hud.mode === "walk"; if (inHand.visible !== see) { inHand.visible = see; return true; } return false; });
   // the drying rack: prints lie on its upper trays, two to a tray
   const at = room.spot("rack"), proxy = new THREE.Mesh(new THREE.BoxGeometry(at.w, RACK.gap * RACK.n, at.d), new THREE.MeshBasicMaterial());
   proxy.visible = false;

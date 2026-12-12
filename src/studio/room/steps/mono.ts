@@ -406,6 +406,7 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
   const knifeInk = new THREE.Mesh(new THREE.SphereGeometry(0.011, 14, 10), new THREE.MeshPhysicalMaterial({ roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.08 }));
   knifeInk.scale.set(1.5, 0.5, 0.9); knifeInk.position.set(0.07, 0.004, 0); knifeInk.visible = false; knife.add(knifeInk);
   let knifeBusy = false;
+  game.grips.unshift({ obj: knife, on: () => knifeBusy && game.station === station, at: [-0.05, 0.004, 0], dir: [1, 0, 0], hold: "light", left: true });
   const waiting: (() => void)[] = []; // asked for while the knife was still out
   /** Takes a knife-load from a jar and wipes it off on the slab. */
   const dab = (hex: string, jar: THREE.Object3D, done: () => void) => {

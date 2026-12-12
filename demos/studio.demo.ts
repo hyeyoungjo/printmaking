@@ -51,7 +51,6 @@ await record('studio', async (d) => {
   await p.goto('http://localhost:5179/?room#/studio');
   await p.waitForFunction('window.__studio && !document.querySelector(".st-later")', undefined, { timeout: 90000 });
   await p.evaluate(`const s = document.createElement('style'); s.textContent = '.st-note, .st-prompt { display: none !important }'; document.head.appendChild(s);`);
-  await act('Print the film'); await wait(3300); await act('Take the film'); await wait(900); // the film is in hand before the story starts
   await at(1.0, 9.9, -0.2, -0.08); await wait(600);
   await d.scene(null);
   d.cutEnd();
@@ -73,7 +72,7 @@ await record('studio', async (d) => {
   await d.cutStart(); await wait(2600); await d.title('Cyanotype'); d.cutEnd();
   const G = { x: 0.375 - 5.6, z: 3.4 - 4.25, y: 0.901 }, FW = 0.76, FD = 0.56, dims: { w: number; h: number } = await p.evaluate(`__studio.scene.userData.paper`);
   const L = (lx: number, lz: number): P3 => [G.x + lz, G.y, G.z - lx], z0 = FD / 2 - dims.h, x0 = -FW / 2 + dims.w;
-  await say('A cyanotype uses UV light to make a blue print.', 'The paper table, the film negative in hand at the lower left.', undefined, 200);
+  await say('A cyanotype uses UV light to make a blue print.', 'The paper table, a full sheet lying ready.', undefined, 200);
   await say('First, tear your paper to size.', 'The sheet tears along the ruler as the mouse drags.', () => drag([L(-FW / 2 + 0.02, z0), L(FW / 2 + 0.03, z0)], 1900));
   await d.cutStart();
   await wait(1900); await drag([L(x0, FD / 2), L(x0, z0 - 0.02)], 500); await wait(1300); await action('take'); await wait(1400);
@@ -88,9 +87,13 @@ await record('studio', async (d) => {
   await d.cutStart();
   await dip(); await stroke([0.085, 0.17], [0.09, -0.17], 300); await stroke([0.12, -0.16], [-0.12, -0.15], 300); await dip(); await stroke([-0.12, 0.15], [0.12, 0.16], 300); await stroke([-0.12, 0.02], [0.12, 0], 300);
   await wait(500); await action('dry'); await wait(1300); await act('dark to dry'); await wait(9500);
+  await p.evaluate(`__studio.stepBack?.(); __studio.nav.go('desk')`); await wait(1800);
+  d.cutEnd();
+  await say('Print your image on film.', 'At the desk: the printer feeds out the film negative, and it is taken in hand.', async () => { await act('Print the film'); await wait(3300); await act('Take the film'); }, 700);
+  await d.cutStart();
   await act('contact frame'); await wait(1400); await act('Lay the film'); await wait(900); await act('Close the glass'); await wait(900);
   d.cutEnd();
-  await say('Once it dries, lay your film on top and turn on the UV light.', 'The contact frame on the UV unit; the lamp comes on and the border starts to turn.', async () => { await d.on('turn'); await act('Switch the UV'); }, 1400);
+  await say('Lay it on the dry paper, and turn on the UV light.', 'The contact frame on the UV unit; the lamp comes on and the border starts to turn.', async () => { await d.on('turn'); await act('Switch the UV'); }, 1400);
   await d.cutStart();
   await wait(4200); await act('UV lamp off'); await wait(1200); await act('Open the frame'); await wait(900); await act('Take the print'); await wait(1300);
   await act('wash tray'); await wait(1600); await act('water on'); await wait(1500);

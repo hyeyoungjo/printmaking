@@ -60,7 +60,7 @@ export class Game {
   /** Where to go next for a process, and a way to be there at once. Set by a room that has a map. */
   nav: { target: (process: string) => string | null; go: (id: string) => void } | null = null;
   /** Handles that are in the hand now: where a hand would hold each tool. */
-  grips: { obj: THREE.Object3D | (() => THREE.Object3D | null); on: () => boolean; at: [number, number, number]; dir: [number, number, number]; turn?: number }[] = [];
+  grips: { obj: THREE.Object3D | (() => THREE.Object3D | null); on: () => boolean; at: [number, number, number]; dir: [number, number, number]; turn?: number; hold?: "fist" | "light" | "flat"; left?: boolean }[] = [];
   ticks: ((dt: number) => boolean | void)[] = []; // return true while something is still changing
   station: Station | null = null;
   private stations = new Map<THREE.Object3D, Station>();

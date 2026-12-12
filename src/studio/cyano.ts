@@ -238,7 +238,7 @@ export function setupCyanotype(game: Game, films: Films, pocket: Pocket, rack: R
   hakeStand.position.copy(restAt); hakeStand.rotation.set(0, 1.2, 0); hakeStand.visible = false;
   foamStand.position.copy(foamHome).setY(TABLE_H + 0.008); foamStand.rotation.set(Math.PI / 2, 0, 1.2 + Math.PI / 2);
   Z.add(hakeStand); Z.add(foamStand);
-  game.grips.push({ obj: lean, on: () => br.held, at: [0, 0.14, 0], dir: [0, 1, 0] });
+  game.grips.push({ obj: lean, on: () => br.held, at: [0, 0.14, 0], dir: [0, 1, 0], hold: "light" });
   const choose = (kind: "hake" | "foam") => {
     tool.kind = kind;
     for (const c of hakeParts) c.visible = kind === "hake";
