@@ -4,7 +4,7 @@ import { Reflector } from "three/addons/objects/Reflector.js";
 import { MIRROR_ONLY } from "./avatar";
 
 export function mirror(w: number, h: number) {
-  const m = new Reflector(new THREE.PlaneGeometry(w, h), { textureWidth: 640, textureHeight: Math.round(640 * h / w), clipBias: 0.002, multisample: 4, color: 0xb9bbb9 });
+  const m = new Reflector(new THREE.PlaneGeometry(w, h), { textureWidth: 900, textureHeight: Math.round(900 * h / w), clipBias: 0.002, multisample: 4, color: 0xb9bbb9 });
   const behind = new THREE.PerspectiveCamera();
   behind.layers.enable(MIRROR_ONLY); // it sees the whole you; your own eyes' layer stays off
   m.getReflectionCamera = () => behind;

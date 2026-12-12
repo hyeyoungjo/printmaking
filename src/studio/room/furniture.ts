@@ -2,58 +2,53 @@
 import * as THREE from "three";
 import type { Kit } from "./kit";
 import type { Mats } from "./materials";
+import type { Movers } from "./movers";
 
 export const TOP = 0.9; // working height, the same everywhere
 const PLINTH = 0.1;
 
-interface Front { drawers?: number; doors?: number }
-/** A closed cabinet: white carcass, doors and drawers with a thin gap around each, steel handles, dark plinth set back. */
-function cabinet(k: Kit, m: Mats, w: number, d: number, h: number, bays: Front[], both = false) {
+interface Front { drawers?: number; doors?: number; paper?: boolean }
+/** A closed cabinet: white panels around real space, so that its doors and drawers can open. */
+function cabinet(k: Kit, v: Movers, m: Mats, w: number, d: number, h: number, bays: Front[]) {
+  const t = 0.018, in0 = PLINTH, H = h - in0, bw = w / bays.length, back = -d / 2, front = d / 2 - 0.02, deep = front - back;
   k.box(w - 0.02, PLINTH, d - 0.1, m.plinth, 0, PLINTH / 2, 0);
-  k.box(w, h - PLINTH, d - 0.036, m.white, 0, (h + PLINTH) / 2, 0);
-  const bw = w / bays.length, gap = 0.0035;
-  for (const side of both ? [1, -1] : [1]) {
-    const z = side * (d / 2 - 0.018);
-    k.box(w - 0.01, h - PLINTH - 0.01, 0.002, m.gap, 0, (h + PLINTH) / 2, z + side * 0.0006, { r: 0 });
-    bays.forEach((bay, i) => {
-      const x = -w / 2 + bw * (i + 0.5), face = (fx: number, y: number, fw: number, fh: number, upright: number) => {
-        k.box(fw - gap, fh - gap, 0.017, m.white, fx, y, z + side * 0.0105, { r: 0.0022 });
-        const hz = z + side * 0.043, len = 0.13;
-        if (upright) {
-          const hx = fx + upright * (fw / 2 - 0.045), hy = y + fh / 2 - 0.13;
-          k.cyl(0.0048, len, m.chrome, hx, hy, hz, { seg: 10 });
-          for (const s of [-1, 1]) k.cyl(0.004, 0.026, m.chrome, hx, hy + s * (len / 2 - 0.012), hz - side * 0.013, { rx: Math.PI / 2, seg: 8 });
-        } else {
-          const hy = y + Math.max(0, fh / 2 - 0.07);
-          k.cyl(0.0048, len, m.chrome, fx, hy, hz, { rz: Math.PI / 2, seg: 10 });
-          for (const s of [-1, 1]) k.cyl(0.004, 0.026, m.chrome, fx + s * (len / 2 - 0.012), hy, hz - side * 0.013, { rx: Math.PI / 2, seg: 8 });
-        }
-      };
-      let top = h;
-      const n = bay.drawers ?? 0, dh = bay.doors ? 0.16 : (h - PLINTH) / n;
-      for (let j = 0; j < n; j++) { face(x, top - dh / 2, bw, dh, 0); top -= dh; }
-      const doors = bay.doors ?? 0, hh = top - PLINTH;
-      for (let j = 0; j < doors; j++) face(x - bw / 2 + (bw / doors) * (j + 0.5), PLINTH + hh / 2, bw / doors, hh, doors === 1 ? 1 : j ? -1 : 1);
-    });
-  }
+  k.box(w, t, deep, m.inside, 0, in0 + t / 2, (back + front) / 2, { r: 0 });
+  k.box(w, H, 0.008, m.inside, 0, in0 + H / 2, back + 0.004, { r: 0 });
+  k.box(w, 0.05, t, m.inside, 0, h - 0.025, front - t / 2 - 0.002, { r: 0 });
+  for (const s of [-1, 1]) k.box(t, H, deep, m.white, s * (w / 2 - t / 2), in0 + H / 2, (back + front) / 2, { r: 0.0015 });
+  bays.forEach((bay, i) => {
+    const x = -w / 2 + bw * (i + 0.5), z = front + 0.0105;
+    if (i) k.box(t, H, deep - 0.004, m.inside, x - bw / 2, in0 + H / 2, (back + front) / 2 - 0.002, { r: 0 });
+    let top = h;
+    const n = bay.drawers ?? 0, dh = bay.doors ? 0.16 : H / n;
+    for (let q = 0; q < n; q++) { v.add("drawer", k.local(x, top - dh / 2, z), bw, dh, deep - 0.06, 1, bay.paper); top -= dh; }
+    const doors = bay.doors ?? 0, hh = top - in0;
+    if (doors) k.box(bw - t, t, deep - 0.03, m.inside, x, in0 + hh * 0.48, (back + front) / 2 - 0.013, { r: 0 });
+    for (let q = 0; q < doors; q++) v.add("door", k.local(x - bw / 2 + (bw / doors) * (q + 0.5), in0 + hh / 2, z), bw / doors, hh, 0.5, doors === 1 ? 1 : q ? -1 : 1);
+  });
 }
 
-export function counter(k: Kit, m: Mats, w: number, d: number, h = TOP) {
+/** Every worktop: birch with a sheet of glass on it, so ink and paint wipe off. `h` is the top of the glass. */
+function worktop(k: Kit, m: Mats, w: number, d: number, h: number) {
+  k.box(w, 0.036, d, m.birch, 0, h - 0.026, 0, { r: 0.001 });
+  k.box(w, 0.008, d, m.glass, 0, h - 0.004, 0, { r: 0 });
+  k.box(w, 0.007, 0.0016, m.glassEdge, 0, h - 0.004, d / 2 + 0.0005, { r: 0 });
+}
+
+export function counter(k: Kit, v: Movers, m: Mats, w: number, d: number, h = TOP) {
   const bays = Math.max(1, Math.round(w / 0.62));
-  cabinet(k, m, w, d - 0.03, h - 0.036, Array.from({ length: bays }, (_, i) => (i % 2 ? { doors: 1 } : { drawers: 1, doors: 1 })));
-  k.box(w, 0.036, d, m.birch, 0, h - 0.018, 0);
+  cabinet(k, v, m, w, d - 0.03, h - 0.044, Array.from({ length: bays }, (_, i) => (i % 2 ? { doors: 1 } : { drawers: 1, doors: 1 })));
+  worktop(k, m, w, d, h);
 }
 /** Flat files: wide shallow drawers, where paper lies flat. */
-export function drawers(k: Kit, m: Mats, w: number, d: number) {
-  cabinet(k, m, w, d - 0.03, TOP - 0.036, [{ drawers: 8 }, { drawers: 8 }]);
-  k.box(w, 0.036, d, m.birch, 0, TOP - 0.018, 0);
+export function drawers(k: Kit, v: Movers, m: Mats, w: number, d: number) {
+  cabinet(k, v, m, w, d - 0.03, TOP - 0.044, [{ drawers: 8, paper: true }, { drawers: 8, paper: true }]);
+  worktop(k, m, w, d, TOP);
 }
 /** The middle tables: cabinets to both sides would waste knees, so one side; the top is birch under a sheet of glass. */
-export function table(k: Kit, m: Mats, w: number, d: number) {
-  k.place(0, -0.018, 0, () => cabinet(k, m, w, d - 0.036, TOP - 0.046, [{ drawers: 1, doors: 2 }, { drawers: 3 }, { drawers: 1, doors: 2 }])); // flush at the back, where two stand together
-  k.box(w, 0.036, d, m.birch, 0, TOP - 0.028, 0, { r: 0.001 });
-  k.box(w - 0.002, 0.009, d, m.glass, 0, TOP - 0.0045, 0, { r: 0 });
-  k.box(w - 0.002, 0.008, 0.002, m.glassEdge, 0, TOP - 0.0045, d / 2, { r: 0 });
+export function table(k: Kit, v: Movers, m: Mats, w: number, d: number) {
+  k.place(0, -0.018, 0, () => cabinet(k, v, m, w, d - 0.036, TOP - 0.046, [{ drawers: 1, doors: 2 }, { drawers: 3 }, { drawers: 1, doors: 2 }])); // flush at the back, where two stand together
+  worktop(k, m, w, d, TOP);
 }
 
 function tap(k: Kit, m: Mats, x: number, z: number, y = TOP, reach = 0.23) {
@@ -65,8 +60,8 @@ function tap(k: Kit, m: Mats, x: number, z: number, y = TOP, reach = 0.23) {
   k.cyl(0.006, 0.085, m.chrome, x + 0.055, y + 0.075, z, { rz: Math.PI / 2 - 0.35 });
 }
 /** A steel sink on cabinets. `deep` 0.26 for washing up, 0.1 for floating paper. */
-export function sink(k: Kit, m: Mats, w: number, d: number, deep: number, taps: number[]) {
-  cabinet(k, m, w, d - 0.03, TOP - deep - 0.02, Array.from({ length: Math.round(w / 0.6) }, () => ({ doors: 1 })));
+export function sink(k: Kit, v: Movers, m: Mats, w: number, d: number, deep: number, taps: number[]) {
+  cabinet(k, v, m, w, d - 0.03, TOP - deep - 0.02, Array.from({ length: Math.round(w / 0.6) }, () => ({ doors: 1 })));
   const rim = 0.055, back = 0.12, iw = w - rim * 2, id = d - rim - back, cz = (back - rim) / 2, t = 0.004;
   k.box(w, 0.022, rim, m.steel, 0, TOP - 0.011, d / 2 - rim / 2);
   k.box(w, 0.022, back, m.steel, 0, TOP - 0.011, -d / 2 + back / 2);

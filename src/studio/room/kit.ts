@@ -17,6 +17,8 @@ export class Kit {
     make();
     this.at.copy(was);
   }
+  /** Where things are being placed now, for parts that are not merged. */
+  local(x: number, y: number, z: number) { return this.at.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)); }
   geo(g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, o: Opt = {}) {
     let q = g.index ? g.toNonIndexed() : g;
     q = q.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0)).setPosition(x, y, z)).applyMatrix4(this.at);
@@ -28,7 +30,7 @@ export class Kit {
   box(w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0, o: Opt = {}) {
     const r = Math.min(o.r ?? 0.003, w / 2.1, h / 2.1, d / 2.1);
     const g = r > 0.0004 ? new RoundedBoxGeometry(w, h, d, 1, r) : new THREE.BoxGeometry(w, h, d);
-    meters(g, w >= d);
+    meters(g, w >= d, h > Math.max(w, d));
     this.geo(g, m, x, y, z, o);
   }
   cyl(r: number, h: number, m: THREE.Material, x = 0, y = 0, z = 0, o: Opt & { top?: number; seg?: number } = {}) {
@@ -60,12 +62,11 @@ function plain(g: THREE.BufferGeometry) {
   return g;
 }
 /** Texture coordinates in meters, seen from the side each face points to, with the grain along the long side. */
-function meters(g: THREE.BufferGeometry, alongX: boolean) {
+function meters(g: THREE.BufferGeometry, alongX: boolean, upright: boolean) {
   const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) {
     const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i)), x = p.getX(i), y = p.getY(i), z = p.getZ(i);
     if (ay >= ax && ay >= az) uv.setXY(i, alongX ? x : z, alongX ? z : x);
-    else if (ax > az) uv.setXY(i, z, y);
-    else uv.setXY(i, x, y);
+    else { const side = ax > az ? z : x; if (upright) uv.setXY(i, y, side); else uv.setXY(i, side, y); }
   }
 }

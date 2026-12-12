@@ -1,33 +1,36 @@
-// You. One skeleton, two bodies on it: without a head for your own eyes, whole for the mirror.
+// You. One skeleton, two bodies on it: without a head for your own eyes, whole for the mirror. The movements are
+// recorded ones (walking, standing), blended by how fast you go.
 import * as THREE from "three";
 import { loadModel } from "./models";
 
 export const MIRROR_ONLY = 1, OWN_EYES = 2; // layers: the mirror draws the first, the player's camera the second
-const HEIGHT = 1.71; // so the eyes come at the walker's eye height
+export const HEIGHT = 1.65, EYES = 1.54; // the user's own height, and where the eyes are at that height
 
-export interface Avatar { group: THREE.Group; walk: (phase: number, amount: number) => void }
+export interface Move { forward: number; side: number; speed: number; pitch: number }
+export interface Avatar { group: THREE.Group; update: (dt: number, m: Move) => void }
 
 export async function loadAvatar(): Promise<Avatar | null> {
-  const gltf = await loadModel("me-rigged");
-  if (!gltf) return null;
+  const [gltf, walkFile, idleFile] = await Promise.all(["me-rigged", "me-walk", "me-idle"].map(loadModel));
+  if (!gltf || !walkFile || !idleFile) return null;
   const group = new THREE.Group(), g = gltf.scene;
   let whole: THREE.SkinnedMesh | null = null;
   g.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) whole = o as THREE.SkinnedMesh; });
   if (!whole) return null;
   const body = whole as THREE.SkinnedMesh;
+  const cloth = body.material as THREE.MeshStandardMaterial;
+  cloth.metalness = 0; cloth.metalnessMap = null; cloth.roughness = 1; // cloth has no metal in it; what was there glittered
+  if (cloth.map) cloth.map.anisotropy = 8;
   g.updateMatrixWorld(true);
   const bone = (n: string) => body.skeleton.bones.find((b) => b.name.replace(/^mixamorig:?/, "") === n)!;
 
-  // Face -z, like the camera: found from the skeleton (left shoulder, right shoulder, up), not assumed.
+  // Face -z, like the camera: found from the skeleton (left arm to right arm must run along +x), not assumed.
   const p = (n: string) => bone(n).getWorldPosition(new THREE.Vector3());
-  const across = p("RightArm").sub(p("LeftArm")); // must end up along +x
+  const across = p("RightArm").sub(p("LeftArm"));
   g.rotation.y += Math.atan2(across.z, across.x);
   group.add(g);
   group.updateMatrixWorld(true);
-  const box = new THREE.Box3();
   body.computeBoundingBox();
-  box.copy(body.boundingBox!).applyMatrix4(body.matrixWorld);
-  const k = HEIGHT / (box.max.y - box.min.y);
+  const box = body.boundingBox!.clone().applyMatrix4(body.matrixWorld), k = HEIGHT / (box.max.y - box.min.y);
   g.scale.multiplyScalar(k);
   g.position.y -= box.min.y * k;
   group.updateMatrixWorld(true);
@@ -36,56 +39,93 @@ export async function loadAvatar(): Promise<Avatar | null> {
   g.position.z -= neck.z;
   group.updateMatrixWorld(true);
 
-  // The headless copy: leave out every triangle that hangs on the head.
-  const headBones = new Set(body.skeleton.bones.map((b, i) => (/Head|Neck/.test(b.name) ? i : -1)).filter((i) => i >= 0));
-  const geo = body.geometry, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, idx = geo.index!;
-  const onHead = (v: number) => { let w = 0; for (let j = 0; j < 4; j++) if (headBones.has(si.getComponent(v, j))) w += sw.getComponent(v, j); return w > 0.1; };
-  const hair = hairTest(body);
-  const keep: number[] = [];
-  for (let i = 0; i < idx.count; i += 3) { const a = idx.getX(i), b = idx.getX(i + 1), c = idx.getX(i + 2); if (!onHead(a) && !onHead(b) && !onHead(c) && !hair(a)) keep.push(a, b, c); }
-  const cut = geo.clone();
-  cut.setIndex(keep);
-  const own = new THREE.SkinnedMesh(cut, body.material);
+  const own = new THREE.SkinnedMesh(headless(body), cloth);
   own.bind(body.skeleton, body.bindMatrix);
   own.position.copy(body.position); own.quaternion.copy(body.quaternion); own.scale.copy(body.scale);
   body.parent!.add(own);
   body.layers.set(MIRROR_ONLY);
   own.layers.set(OWN_EYES);
-  for (const m of [body, own]) { m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; }
+  // The model has no clothes under the hair. Where the hair was, the hoodie goes on: a soft white form just inside it.
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.MeshStandardMaterial({ color: "#efedeb", roughness: 1 }));
+  chest.scale.set(0.185, 0.15, 0.105);
+  chest.position.set(0, p("Neck").y - 0.135, 0.005);
+  group.add(chest);
+  group.updateMatrixWorld(true);
+  bone("Spine2").attach(chest);
+  chest.layers.set(OWN_EYES);
+  for (const m of [body, own, chest]) { m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; }
 
-  // Turning a joint about an axis of the body, whatever way the bone itself is laid out.
-  const rest = new Map<THREE.Bone, { local: THREE.Quaternion; parent: THREE.Quaternion }>();
-  const frame = group.getWorldQuaternion(new THREE.Quaternion()).invert();
-  for (const b of body.skeleton.bones) rest.set(b, { local: b.quaternion.clone(), parent: frame.clone().multiply(b.parent!.getWorldQuaternion(new THREE.Quaternion())) });
-  const e = new THREE.Euler(), q = new THREE.Quaternion(), inv = new THREE.Quaternion();
-  const turn = (n: string, x: number, y = 0, z = 0) => {
-    const b = bone(n), r = rest.get(b)!;
-    q.setFromEuler(e.set(x, y, z));
-    b.quaternion.copy(inv.copy(r.parent).invert()).multiply(q).multiply(r.parent).multiply(r.local);
+  /* movement */
+  const mixer = new THREE.AnimationMixer(g), walkClip = walkFile.animations[0];
+  // The recording walks away; here the walker moves and the legs stay under them.
+  const hips = walkClip.tracks.find((t) => /Hips\.position$/.test(t.name))!, n = hips.times.length, far = hips.values[(n - 1) * 3] - hips.values[0];
+  for (let i = 0; i < n; i++) hips.values[i * 3] -= far * (hips.times[i] / hips.times[n - 1]);
+  const natural = (far * k) / walkClip.duration; // meters per second at the recorded tempo
+  const walk = mixer.clipAction(walkClip).play();
+  const idle = mixer.clipAction(THREE.AnimationUtils.subclip(idleFile.animations[0], "stand", 0, 165, 30)).setLoop(THREE.LoopPingPong, Infinity).play();
+  // On top of the recording: hips toward where you walk with the chest kept forward, and a head that looks where you look.
+  const extra = ["Hips", "Spine", "Neck", "Head", "LeftArm", "RightArm"].map((name) => ({ name, b: bone(name), q: new THREE.Quaternion() }));
+  const frame = new THREE.Quaternion(), pw = new THREE.Quaternion(), r = new THREE.Quaternion(), e = new THREE.Euler();
+  const turn = (b: THREE.Bone, x: number, y: number, z = 0) => {
+    b.parent!.getWorldQuaternion(pw).premultiply(frame); // the parent, seen from the body
+    r.setFromEuler(e.set(x, y, z));
+    b.quaternion.premultiply(pw).premultiply(r).premultiply(pw.invert());
+    b.updateWorldMatrix(false, false);
   };
-  const walk = (phase: number, amount: number) => {
-    const s = Math.sin(phase) * amount;
-    turn("LeftUpLeg", s * 0.42); turn("RightUpLeg", -s * 0.42);
-    turn("LeftLeg", -Math.max(0, -Math.cos(phase)) * 0.6 * amount); turn("RightLeg", -Math.max(0, Math.cos(phase)) * 0.6 * amount);
-    // arms hang from the A-pose down to the sides, a little bent, and swing against the legs
-    turn("LeftArm", -s * 0.3 + 0.08, 0, 0.42); turn("RightArm", s * 0.3 + 0.08, 0, -0.42);
-    turn("LeftForeArm", 0.28); turn("RightForeArm", 0.28);
+  let amount = 0, twist = 0, posed = false;
+  const update = (dt: number, m: Move) => {
+    if (posed) for (const x of extra) x.b.quaternion.copy(x.q); // back to the recording before it moves on
+    const to = Math.min(1, m.speed / (natural * 0.8)), ease = 1 - Math.exp(-dt * 9);
+    amount += (to - amount) * ease;
+    const back = m.forward < -0.1, aim = m.speed < 0.05 ? 0 : Math.atan2(-m.side * (back ? -1 : 1), Math.abs(m.forward));
+    twist += (THREE.MathUtils.clamp(aim, -1.1, 1.1) - twist) * ease;
+    walk.setEffectiveWeight(amount); idle.setEffectiveWeight(1 - amount);
+    if (m.speed > 0.05) walk.setEffectiveTimeScale((back ? -1 : 1) * m.speed / natural);
+    mixer.update(dt);
+    for (const x of extra) x.q.copy(x.b.quaternion);
+    posed = true;
+    group.updateWorldMatrix(true, true);
+    group.getWorldQuaternion(frame).invert();
+    const by = Object.fromEntries(extra.map((x) => [x.name, x.b]));
+    turn(by.Hips, 0, twist); by.Hips.updateWorldMatrix(false, true);
+    turn(by.Spine, 0, -twist); by.Spine.updateWorldMatrix(false, true);
+    turn(by.Neck, m.pitch * 0.35, 0); turn(by.Head, m.pitch * 0.4, 0);
   };
-  walk(0, 0);
-  return { group, walk };
+  update(0, { forward: 0, side: 0, speed: 0, pitch: 0 });
+  return { group, update };
 }
 
-/** Hair that falls on the shoulders hangs on the shoulder bones, so it is found by what it is: dark, and high up. */
-function hairTest(body: THREE.SkinnedMesh) {
+/** The body as its owner sees it: no head, no hair on the shoulders, no loose scraps of either. */
+function headless(body: THREE.SkinnedMesh) {
+  const geo = body.geometry, pos = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, idx = geo.index!;
+  const headBones = new Set(body.skeleton.bones.map((b, i) => (/Head|Neck/.test(b.name) ? i : -1)).filter((i) => i >= 0));
+  const onHead = (v: number) => { let w = 0; for (let j = 0; j < 4; j++) if (headBones.has(si.getComponent(v, j))) w += sw.getComponent(v, j); return w > 0.1; };
+  const notCloth = hairOrSkin(body), keep: number[] = [];
+  for (let i = 0; i < idx.count; i += 3) { const t = [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)]; if (!t.some(onHead) && !t.some(notCloth)) keep.push(...t); }
+  // Pieces that are no longer joined to anything big go too. Corners at the same point count as joined.
+  const at = new Map<string, number>(), same = new Int32Array(pos.count), up = new Int32Array(pos.count).map((_, i) => i);
+  const root = (a: number) => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; };
+  for (let i = 0; i < pos.count; i++) { const key = [pos.getX(i), pos.getY(i), pos.getZ(i)].map((v) => Math.round(v * 5000)).join(); if (!at.has(key)) at.set(key, i); same[i] = at.get(key)!; }
+  for (let i = 0; i < keep.length; i += 3) { const a = root(same[keep[i]]); up[root(same[keep[i + 1]])] = a; up[root(same[keep[i + 2]])] = a; }
+  const size = new Map<number, number>();
+  for (let i = 0; i < keep.length; i += 3) { const a = root(same[keep[i]]); size.set(a, (size.get(a) ?? 0) + 1); }
+  const cut = geo.clone();
+  cut.setIndex(keep.filter((_, i) => size.get(root(same[keep[i - (i % 3)]]))! > 500));
+  return cut;
+}
+
+/** Hair that falls on the shoulders hangs on the shoulder bones, so it is found by what it is: dark, or skin, and high up. */
+function hairOrSkin(body: THREE.SkinnedMesh) {
   const map = (body.material as THREE.MeshStandardMaterial).map, pos = body.geometry.attributes.position, uv = body.geometry.attributes.uv;
   if (!map?.image) return () => false;
   const c = document.createElement("canvas"), n = (c.width = c.height = 512), g = c.getContext("2d", { willReadFrequently: true })!;
   g.drawImage(map.image as CanvasImageSource, 0, 0, n, n);
-  const px = g.getImageData(0, 0, n, n).data, b = body.geometry.boundingBox ?? (body.geometry.computeBoundingBox(), body.geometry.boundingBox!);
-  const size = b.getSize(new THREE.Vector3()), up = size.y >= size.x && size.y >= size.z ? "y" : size.z >= size.x ? "z" : "x", get = { x: (i: number) => pos.getX(i), y: (i: number) => pos.getY(i), z: (i: number) => pos.getZ(i) }[up];
+  const px = g.getImageData(0, 0, n, n).data;
+  if (!body.geometry.boundingBox) body.geometry.computeBoundingBox();
+  const b = body.geometry.boundingBox!, s = b.getSize(new THREE.Vector3()), axis = s.y >= s.x && s.y >= s.z ? 1 : s.z >= s.x ? 2 : 0;
   return (i: number) => {
-    if ((get(i) - b.min[up]) / size[up] < 0.765) return false;
+    if ((pos.getComponent(i, axis) - b.min.getComponent(axis)) / s.getComponent(axis) < 0.775) return false;
     const at = (Math.min(n - 1, Math.max(0, Math.floor(uv.getY(i) * n))) * n + Math.min(n - 1, Math.max(0, Math.floor(uv.getX(i) * n)))) * 4;
-    return px[at] + px[at + 1] + px[at + 2] < 260;
+    return px[at] + px[at + 1] + px[at + 2] < 270 || px[at] - px[at + 2] > 55;
   };
 }

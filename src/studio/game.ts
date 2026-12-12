@@ -23,7 +23,7 @@ export interface Hud {
 }
 
 /** Something that can be pointed at and used. `label` null = not now. */
-export interface Hot { obj: THREE.Object3D; label: () => string | null; use: () => void; reach?: number }
+export interface Hot { obj: THREE.Object3D; label: () => string | null; use: () => void; reach?: number; quiet?: boolean } // quiet: no dot, only answers when pointed at exactly
 
 export interface Station {
   name: string;
@@ -40,7 +40,7 @@ export interface Station {
 
 interface Tween { t: number; dur: number; step: (k: number) => void; done?: () => void }
 const ease = (k: number) => k * k * (3 - 2 * k);
-const EYE = 1.6, RADIUS = 0.27;
+const RADIUS = 0.25;
 
 export class Game {
   renderer: THREE.WebGLRenderer;
@@ -68,6 +68,9 @@ export class Game {
   private aim: Hot | null = null;
   bob = 0; // how far into a step
   stride = 0; // meters per second
+  heading = { forward: 0, side: 0 }; // where the feet go, seen from the body
+  eye = 1.6; // height of the eyes
+  pace = 1.9; // walking speed
   private stepAt = 0;
   private stick = { id: -1, x: 0, y: 0, ox: 0, oy: 0 };
   private drag = { id: -1, x: 0, y: 0, moved: 0, kept: false };
@@ -211,7 +214,7 @@ export class Game {
 
   private pose() {
     if (this.hud.mode === "walk") {
-      this.camera.position.set(this.pos.x, EYE + Math.sin(this.bob * 2) * 0.014, this.pos.z);
+      this.camera.position.set(this.pos.x, this.eye + Math.sin(this.bob * 2) * 0.014, this.pos.z);
       this.camera.rotation.set(this.pitch, this.yaw, 0);
     }
     this.body.position.set(this.pos.x, 0, this.pos.z);
@@ -223,7 +226,8 @@ export class Game {
     const s = (k.has("d") || k.has("arrowright") ? 1 : 0) - (k.has("a") || k.has("arrowleft") ? 1 : 0) + this.stick.x;
     const len = Math.hypot(f, s);
     if (len < 0.05) { this.stride = 0; return false; }
-    const speed = (k.has("shift") ? 3 : 1.9) * Math.min(1, len) * dt / len;
+    const speed = this.pace * (k.has("shift") ? 1.6 : 1) * Math.min(1, len) * dt / len;
+    this.heading = { forward: f / len, side: s / len };
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     const dx = (-sin * f + cos * s) * speed, dz = (-cos * f - sin * s) * speed;
     const floors = this.world.floors ?? [ROOM];
@@ -280,7 +284,7 @@ export class Game {
     const box = new THREE.Box3(), c = new THREE.Vector3(), w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     this.camera.updateMatrixWorld();
     for (const hot of this.hots) {
-      if (hot.label() === null) continue;
+      if (hot.quiet || hot.label() === null) continue;
       box.setFromObject(hot.obj).getCenter(c);
       if (c.distanceTo(this.camera.position) > (this.station ? 4 : (hot.reach ?? 2.1) + 0.5)) continue;
       c.project(this.camera);
@@ -452,7 +456,7 @@ export class Game {
     this.station = null;
     const from = this.camera.position.clone(), q0 = this.camera.quaternion.clone();
     // step back to where you stood, still looking at the work
-    const to = new THREE.Vector3(this.pos.x, EYE, this.pos.z), look = new THREE.Euler(-0.42, this.yaw, 0, "YXZ");
+    const to = new THREE.Vector3(this.pos.x, this.eye, this.pos.z), look = new THREE.Euler(-0.42, this.yaw, 0, "YXZ");
     const q1 = new THREE.Quaternion().setFromEuler(look);
     this.tween(0.55, (k) => {
       this.camera.position.lerpVectors(from, to, ease(k));

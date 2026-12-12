@@ -8,18 +8,26 @@ import { Kit } from "./kit";
 import { materials } from "./materials";
 import { mirror } from "./mirror";
 import { stand } from "./models";
+import { Movers } from "./movers";
+import { flatirons } from "./outside";
+import { press } from "./press";
+import type { Game } from "../game";
+import { LightProbeGridWebGL } from "three/addons/lighting/LightProbeGridWebGL.js";
+import { bothSides } from "./zone";
 import { DARK, DOOR, HALL, ITEMS, SIZE, WINDOWS, wx, wz, type Item } from "./plan";
 
 export interface Room extends World {
-  /** Opens the curtain near it, and swaps white light for red behind it. Call each frame; true while something moves. */
+  /** Opens the curtain near it. Call each frame; true while it moves. */
   tick: (dt: number, at: THREE.Vector3) => boolean;
   ready: Promise<void>; // the model files
+  /** Makes the drawers, doors and the press answer to a click. */
+  use: (game: Game) => void;
 }
 const T = 0.12, H = SIZE.h;
 
 export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   const scene = new THREE.Scene();
-  const m = materials(), k = new Kit(), solids: Rect[] = [];
+  const m = materials(), k = new Kit(), movers = new Movers(m), solids: Rect[] = [];
   scene.background = new THREE.Color("#d9d5cc");
   renderer.toneMapping = THREE.NeutralToneMapping; // keeps whites white and inks their own color
   renderer.toneMappingExposure = 1;
@@ -54,29 +62,26 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   wall(dark.x0, door.x0, Z1 + T / 2, Z1 + T, 0, H, m.darkWall); wall(door.x1, dark.x1, Z1 + T / 2, Z1 + T, 0, H, m.darkWall); wall(door.x0, door.x1, Z1 + T / 2, Z1 + T, door.h, H, m.darkWall);
   wall(dark.x0 - T, dark.x0, Z1 + T / 2, dark.z1 + T, 0, H, m.darkWall); wall(dark.x1, dark.x1 + T, Z1 + T / 2, dark.z1 + T, 0, H, m.darkWall); wall(dark.x0, dark.x1, dark.z1, dark.z1 + T, 0, H, m.darkWall);
   wall(hall.x1, hall.x1 + T, Z1 + T / 2, hall.z1 + T); wall(hall.x0, hall.x1, hall.z1, hall.z1 + T);
-  // the way in
-  k.box(0.94, 2.1, 0.04, m.birch, hall.x0 + 0.8, 1.05, hall.z1 - 0.015);
-  k.cyl(0.009, 0.14, m.chrome, hall.x0 + 1.16, 1.02, hall.z1 - 0.07, { rz: Math.PI / 2 });
+  // the way in: a birch door with a narrow window, in a white frame
+  k.place(hall.x0 + 0.88, hall.z1, 0, () => {
+    for (const e of [-1, 1]) k.box(0.07, 2.16, 0.05, m.paintedSteel, e * 0.505, 1.08, -0.025);
+    k.box(1.08, 0.07, 0.05, m.paintedSteel, 0, 2.165, -0.025);
+    for (const e of [-1, 1]) k.box(e < 0 ? 0.58 : 0.1, 2.1, 0.04, m.birch, e < 0 ? -0.18 : 0.42, 1.06, -0.03);
+    k.box(0.26, 0.92, 0.04, m.birch, 0.24, 0.47, -0.03); k.box(0.26, 0.2, 0.04, m.birch, 0.24, 2.01, -0.03);
+    k.box(0.26, 0.98, 0.012, m.clear, 0.24, 1.42, -0.03, { r: 0 });
+    k.box(0.05, 0.16, 0.008, m.chrome, -0.38, 1.02, -0.054); k.cyl(0.009, 0.05, m.chrome, -0.38, 1.03, -0.075, { rx: Math.PI / 2 }); k.cyl(0.009, 0.13, m.chrome, -0.325, 1.03, -0.098, { rz: Math.PI / 2 });
+  });
   // skirting
-  for (const [a, b, z] of [[hall.x1, door.x0, Z1 - 0.006], [door.x1, X1, Z1 - 0.006]]) k.box(b - a, 0.07, 0.012, m.white, (a + b) / 2, 0.035, z);
-  k.box(0.012, 0.07, hall.z1 - wz(4.2), m.white, X0 + 0.006, 0.035, (hall.z1 + wz(4.2)) / 2);
-  k.box(0.012, 0.07, wz(6.45) - wz(0.75), m.white, X1 - 0.006, 0.035, (wz(6.45) + wz(0.75)) / 2);
+  for (const [a, b, z] of [[hall.x1, door.x0, Z1 - 0.006], [door.x1, wx(8.95), Z1 - 0.006]]) k.box(b - a, 0.07, 0.012, m.white, (a + b) / 2, 0.035, z);
+  k.box(0.012, 0.07, hall.z1 - wz(4.35), m.white, X0 + 0.006, 0.035, (hall.z1 + wz(4.35)) / 2);
 
-  /* windows: white frames, and a bright soft day behind them */
+  /* windows: white frames, and the Flatirons behind them */
   const n = WINDOWS.panes, wh = WINDOWS.top - WINDOWS.sill, wy = (WINDOWS.top + WINDOWS.sill) / 2;
   for (let i = 0; i <= n; i++) k.box(0.07, wh, 0.05, m.paintedSteel, X1 + 0.05, wy, w0 + ((w1 - w0) / n) * i);
   for (const y of [WINDOWS.sill, WINDOWS.top]) k.box(0.07, 0.05, w1 - w0 + 0.05, m.paintedSteel, X1 + 0.05, y, (w0 + w1) / 2);
   k.box(0.2, 0.03, w1 - w0 + 0.1, m.birch, X1 - 0.03, WINDOWS.sill + 0.015, (w0 + w1) / 2);
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(9, 5), new THREE.MeshBasicMaterial({ map: canvasTexture(512, 284, (c, w, h) => {
-    const g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "#cfe6fb"); g.addColorStop(0.6, "#f6fbff"); g.addColorStop(1, "#eef3e6");
-    c.fillStyle = g; c.fillRect(0, 0, w, h);
-    c.filter = "blur(9px)";
-    for (let i = 0; i < 70; i++) { const a = (i * 137.5) % w, b = h * (0.66 + ((i * 53) % 30) / 90); c.fillStyle = `rgba(${120 + (i % 7) * 11},${160 + (i % 5) * 12},${110 + (i % 4) * 10},.55)`; c.beginPath(); c.arc(a, b, 14 + (i % 6) * 7, 0, 7); c.fill(); }
-  }), color: new THREE.Color(1.5, 1.5, 1.5) }));
-  sky.rotation.y = -Math.PI / 2;
-  sky.position.set(X1 + 2.2, 1.9, (w0 + w1) / 2);
-  add(sky);
+  const far = add(flatirons());
+  far.position.x = X1 + 15; far.position.z = (w0 + w1) / 2;
 
   /* furniture */
   const blocks: Block[] = [];
@@ -84,20 +89,20 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   const spot = (id: string) => { const i = ITEMS[id]; return { x: wx(i.x + i.w / 2), z: wz(i.y + i.d / 2), ry: turnOf(i.front), w: i.front % 2 ? i.d : i.w, d: i.front % 2 ? i.w : i.d }; };
   /** Puts small things on an item: x along it, z toward you, from the middle of its top. */
   const on = (id: string, make: () => void) => { const s = spot(id); k.place(s.x, s.z, s.ry, make, TOP); };
-  const models: Promise<unknown>[] = [], mirrors: THREE.Object3D[] = [];
+  const models: Promise<unknown>[] = [], mirrors: THREE.Object3D[] = [], uses: ((g: Game) => void)[] = [(g) => movers.use(g)];
   for (const [id, it] of Object.entries(ITEMS)) {
     const s = spot(id), r = { x0: wx(it.x), z0: wz(it.y), x1: wx(it.x + it.w), z1: wz(it.y + it.d) };
     if (it.kind !== "hooks" && it.kind !== "board") {
       solids.push(r);
       const open = it.kind === "rack" ? 0.4 : it.kind === "press" ? 0.7 : 1; // how much light it stops
-      if (it.kind !== "mirror") blocks.push({ ...r, y0: 0, y1: it.kind === "rack" ? 1.5 : it.kind === "press" ? 1.1 : TOP, a: open });
+      if (it.kind !== "mirror") blocks.push({ ...r, y0: it.kind === "press" ? 0.5 : 0, y1: it.kind === "rack" ? 1.5 : it.kind === "press" ? 1.1 : TOP, a: open });
     }
     k.place(s.x, s.z, s.ry, () => {
-      if (it.kind === "counter") counter(k, m, s.w, s.d);
-      if (it.kind === "drawers") drawers(k, m, s.w, s.d);
-      if (it.kind === "table") table(k, m, s.w, s.d);
-      if (it.kind === "sink") sink(k, m, s.w, s.d, 0.26, [-s.w / 4, s.w / 4]);
-      if (it.kind === "shallow") sink(k, m, s.w, s.d, 0.1, [0]);
+      if (it.kind === "counter") counter(k, movers, m, s.w, s.d);
+      if (it.kind === "drawers") drawers(k, movers, m, s.w, s.d);
+      if (it.kind === "table") table(k, movers, m, s.w, s.d);
+      if (it.kind === "sink") sink(k, movers, m, s.w, s.d, 0.26, [-s.w / 4, s.w / 4]);
+      if (it.kind === "shallow") sink(k, movers, m, s.w, s.d, 0.1, [0]);
       if (it.kind === "rack") rack(k, m, s.w, s.d);
       if (it.kind === "board") {
         k.box(s.w, 1.15, 0.018, m.birch, 0, 1.62, -0.055);
@@ -114,8 +119,8 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
         for (const a of [-1, 1]) for (const b of [-1, 1]) k.cyl(0.011, 0.4, m.paintedSteel, a * (s.w / 2 - 0.05), 0.2, s.d / 2 - 0.16 + b * 0.11);
       }
     });
-    if (it.kind === "press") models.push(stand(scene, "press", { w: s.w * 0.8 }, s.x, 0, s.z, s.ry));
-    if (it.kind === "uv") models.push(stand(scene, "unit", { w: s.w }, s.x, 0, s.z, s.ry));
+    if (it.kind === "press") { const p = press(m); p.group.position.set(s.x, 0, s.z); p.group.rotation.y = s.ry; add(p.group); uses.push(p.use); }
+    if (it.kind === "uv") models.push(stand(scene, "unit", { w: s.w }, s.x, 0, s.z, s.ry, true));
     if (it.kind === "mirror") {
       const g = mirror(s.w - 0.05, 1.8);
       g.position.set(s.x - s.d / 2 + 0.027, 1.03, s.z);
@@ -128,7 +133,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   const screen = new THREE.MeshBasicMaterial({ map: canvasTexture(256, 160, (c, w, h) => { c.fillStyle = "#f7f6f2"; c.fillRect(0, 0, w, h); c.fillStyle = "#1f5fa8"; c.fillRect(82, 22, 92, 116); c.fillStyle = "#fff"; c.beginPath(); c.arc(128, 80, 30, 0, 7); c.fill(); c.fillStyle = "#e3e1da"; c.fillRect(0, 0, w, 10); }) });
   on("desk", () => laptop(k, m, screen, 0.36, 0, 0.04));
   const desk = spot("desk");
-  models.push(stand(scene, "printer", { w: 0.46 }, desk.x - 0.02, TOP, desk.z + 0.4, desk.ry));
+  models.push(stand(scene, "printer", { w: 0.46 }, desk.x - 0.02, TOP, desk.z + 0.45, desk.ry, true));
   const inks = INKS.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.3 }));
   on("ink", () => {
     // a shelf for the ten inks, and the stone they are rolled out on
@@ -153,23 +158,36 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   const coat = spot("coat"), em = spot("emulsion");
   models.push(stand(scene, "hake", { d: 0.23 }, coat.x + 0.2, TOP, coat.z - 0.05, 0.4));
   models.push(stand(scene, "fan", { h: 0.42 }, em.x + 0.62, TOP, em.z + 0.05, Math.PI - 0.5));
-  models.push(stand(scene, "plant", { h: 0.75 }, wx(9.8), WINDOWS.sill - 0.22, w0 + 0.16, -Math.PI / 2));
+  models.push(stand(scene, "plant", { h: 0.75 }, wx(10.9), TOP - 0.24, wz(0.3), -0.8));
   models.push(stand(scene, "plant", { h: 0.62 }, wx(0.2), 1.5, wz(0.2), 0.8));
   k.box(0.3, 0.026, 0.3, m.birch, wx(0.15), 1.86, wz(0.15));
-  for (const [x, y] of [[2.9, 3.2], [4.75, 3.25], [7.4, 3.25], [3.0, 5.8], [5.3, 5.75], [7.3, 5.8], [1.15, 1.55]]) { stool(k, m, wx(x), wz(y)); blocks.push({ x0: wx(x) - 0.17, z0: wz(y) - 0.17, x1: wx(x) + 0.17, z1: wz(y) + 0.17, y0: 0.6, y1: 0.66, a: 0.9 }); solids.push({ x0: wx(x) - 0.13, z0: wz(y) - 0.13, x1: wx(x) + 0.13, z1: wz(y) + 0.13 }); }
+  for (const [x, y] of [[8.3, 4.85], [8.3, 5.75], [2.3, 5.3]]) { stool(k, m, wx(x), wz(y)); blocks.push({ x0: wx(x) - 0.17, z0: wz(y) - 0.17, x1: wx(x) + 0.17, z1: wz(y) + 0.17, y0: 0.6, y1: 0.66, a: 0.9 }); solids.push({ x0: wx(x) - 0.13, z0: wz(y) - 0.13, x1: wx(x) + 0.13, z1: wz(y) + 0.13 }); }
 
-  // prints on the board
-  const loadTex = new THREE.TextureLoader();
-  const pin = (file: string, dx: number, w: number, h: number) => {
+  // prints on the walls, each in a thin birch frame with a white mat
+  const loadTex = new THREE.TextureLoader(), paperMat = new THREE.MeshStandardMaterial({ color: "#fbfaf6", roughness: 0.95 });
+  const hang = (file: string, x: number, y: number, z: number, ry: number, w = 0.42) => {
+    const h = w * 1.25, tex = loadTex.load(`${import.meta.env.BASE_URL}studio-props/prints/${file}.jpg`, () => { scene.userData.wake?.(); }, undefined, () => {});
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }));
+    p.position.set(x + Math.sin(ry) * 0.021, y, z + Math.cos(ry) * 0.021); p.rotation.y = ry;
+    add(p);
+    k.place(x, z, ry, () => {
+      const W = w + 0.12, Hh = h + 0.12, t = 0.014;
+      k.box(W, Hh, 0.004, paperMat, 0, 0, 0.016, { r: 0 });
+      for (const e of [-1, 1]) { k.box(t, Hh + t * 2, 0.03, m.birch, e * (W / 2 + t / 2), 0, 0.015, { r: 0.001 }); k.box(W, t, 0.03, m.birch, 0, e * (Hh / 2 + t / 2), 0.015, { r: 0.001 }); }
+    }, y);
+  };
+  ["cyano-fern", "gel-coral", "cyano-ginkgo", "plexi-black", "gel-green"].forEach((f, i) => hang(f, X0, 1.72, wz(1.0 + i * 0.78), Math.PI / 2));
+  ["cyano-lace", "screen-maple", "gel-violet"].forEach((f, i) => hang(f, wx(5.55 + i * 0.7), 1.72, Z0, 0));
+  ["cyano-monstera", "plexi-ochre"].forEach((f, i) => hang(f, wx(9.35 + i * 0.7), 1.72, Z1, Math.PI));
+  const bd = spot("board");
+  for (const [file, dz] of [["print-cyanotype.jpg", -0.5], ["print-screen.jpg", 0.45]] as const) {
     const tex = loadTex.load(`${import.meta.env.BASE_URL}samples/${file}`, () => scene.userData.wake?.());
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 })), b = spot("board");
-    p.position.set(X1 - 0.027 - 0.0, 1.64, b.z + dx);
-    p.rotation.y = -Math.PI / 2;
-    p.receiveShadow = true;
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.62), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }));
+    p.position.set(X1 - 0.027, 1.64, bd.z + dz); p.rotation.y = -Math.PI / 2;
     add(p);
-  };
-  pin("print-cyanotype.jpg", -0.45, 0.5, 0.62); pin("print-screen.jpg", 0.4, 0.5, 0.62);
+  }
 
   // aprons on the hooks: one hook is empty, because you are wearing that one
   const hooks = spot("hooks");
@@ -177,40 +195,39 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
     .then((g) => g?.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.MeshStandardMaterial).color.setRGB(0.74, 0.8, 1); }))); // toward the canvas you are wearing
   // plants and textures for the plexiglass plate, in their boxes
   const plexi = spot("plexi");
-  models.push(stand(scene, "boxplants", { w: 0.36 }, plexi.x - 0.1, TOP, plexi.z + 0.2, Math.PI), stand(scene, "boxtextures", { w: 0.36 }, plexi.x + 0.32, TOP, plexi.z + 0.2, Math.PI));
+  models.push(stand(scene, "boxplants", { w: 0.36 }, plexi.x - 0.1, TOP, plexi.z + 0.2, Math.PI, true), stand(scene, "boxtextures", { w: 0.36 }, plexi.x + 0.32, TOP, plexi.z + 0.2, Math.PI, true));
 
   /* light: the day from the right, lines of LED above, and red behind the curtain */
-  const white: [THREE.Light, number][] = [], red: [THREE.Light, number][] = [];
-  const lit = <L extends THREE.Light>(list: [THREE.Light, number][], l: L) => { list.push([l, l.intensity]); return add(l); };
-  lit(white, new THREE.HemisphereLight("#f1f5ff", "#d6cfc5", 0.8));
-  const sun = lit(white, new THREE.DirectionalLight("#fff0da", 3.1));
-  sun.position.set(X1 + 6, 6.4, wz(0.2)); sun.target.position.set(wx(7.2), 0, wz(2.6));
-  const above = lit(white, new THREE.DirectionalLight("#fffdf8", 0.8)); // stands for all the lamps together: soft shadows straight down
-  above.position.set(wx(5) + 0.8, 8, wz(3.6) + 0.5); above.target.position.set(wx(5), 0, wz(3.6));
+  add(new THREE.HemisphereLight("#f1f5ff", "#d6cfc5", 0.22));
+  const sun = add(new THREE.DirectionalLight("#fff7ec", 2.9));
+  sun.position.set(X1 + 6, 6.4, wz(0.2)); sun.target.position.set(wx(8.4), 0, wz(2.7));
+  const above = add(new THREE.DirectionalLight("#fffdf8", 0.8)); // stands for all the lamps together: soft shadows straight down
+  above.position.set(0.8, 8, 0.5); above.target.position.set(0, 0, 0);
   for (const [l, size, r] of [[sun, 2048, 2.2], [above, 2048, 5]] as const) {
     l.castShadow = true; l.shadow.mapSize.set(size, size); l.shadow.radius = r; l.shadow.bias = -0.0006; l.shadow.normalBias = 0.025;
-    const c = l.shadow.camera; c.left = -6.5; c.right = 6.5; c.top = 5.5; c.bottom = -5.5; c.near = 0.5; c.far = 20;
+    const c = l.shadow.camera; c.left = -7.2; c.right = 7.2; c.top = 6.2; c.bottom = -6.2; c.near = 0.5; c.far = 20;
     add(l.target);
   }
-  for (const [x, y] of [[3.4, 4.5], [6.8, 4.5], [5, 1.3]]) { const p = lit(white, new THREE.PointLight("#fffaf3", 2.1, 8, 1.6)); p.position.set(wx(x), 2.1, wz(y)); }
-  for (const [x, y, len] of [[3.6, 4.05, 2], [6.6, 4.05, 2], [3.6, 4.95, 2], [6.6, 4.95, 2], [4.5, 1.15, 2], [8.4, 1.15, 1.7]]) lamp(k, m, wx(x), wz(y), len, 2.35, H);
-  k.box(0.1, 0.3, 0.035, m.paintedSteel, wx(5.6), 1.95, dark.z1 - 0.02, { r: 0.012 });
-  k.box(0.075, 0.24, 0.004, m.red, wx(5.6), 1.95, dark.z1 - 0.039, { r: 0 });
-  const r1 = lit(red, new THREE.PointLight("#ff2312", 4.5, 6, 1.1)); r1.position.set(wx(5.6), 1.95, dark.z1 - 0.25);
-  const r2 = lit(red, new THREE.HemisphereLight("#ff3a22", "#c01a0c", 1.1));
+  for (const [x, y] of [[3.6, 5.3], [7.6, 5.3], [5.6, 1.6]]) { const p = add(new THREE.PointLight("#ffffff", 2.4, 9, 1.6)); p.position.set(wx(x), 2.1, wz(y)); }
+  for (const [x, y, len] of [[3.8, 4.85, 2.1], [6.8, 4.85, 2.1], [3.8, 5.75, 2.1], [6.8, 5.75, 2.1], [3.4, 1.4, 2.1], [6.4, 1.4, 2.1], [9.0, 1.4, 1.8]]) lamp(k, m, wx(x), wz(y), len, 2.35, H);
+  k.box(0.1, 0.3, 0.035, m.paintedSteel, wx(6), 1.95, dark.z1 - 0.02, { r: 0.012 });
+  k.box(0.075, 0.24, 0.004, m.red, wx(6), 1.95, dark.z1 - 0.039, { r: 0 });
+  const r1 = add(new THREE.PointLight("#ff2312", 4.5, 6, 1.1)); r1.position.set(wx(6), 1.95, dark.z1 - 0.25);
+  const r2 = add(new THREE.HemisphereLight("#ff3a22", "#c01a0c", 1.1));
   r2.position.set(0, 1, 0);
 
   /* the curtain */
   const cw = door.x1 - door.x0 + 0.16, cg = new THREE.PlaneGeometry(cw, door.h + 0.02, 90, 1);
   for (let i = 0; i < cg.attributes.position.count; i++) cg.attributes.position.setZ(i, Math.sin((cg.attributes.position.getX(i) / cw) * Math.PI * 2 * 11) * 0.028);
   cg.translate(cw / 2, 0, 0); cg.computeVertexNormals();
-  const curtain = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ map: cloth("#3a3634", 9, [8, 12]), roughness: 1, side: THREE.DoubleSide }));
+  const curtain = new THREE.Mesh(cg, bothSides(new THREE.MeshStandardMaterial({ map: cloth("#3a3634", 9, [8, 12]), roughness: 1, side: THREE.DoubleSide })));
   curtain.position.set(door.x0 - 0.08, door.h / 2 + 0.02, Z1 - 0.05);
   curtain.receiveShadow = true;
   add(curtain);
   k.cyl(0.011, cw + 0.16, m.chrome, (door.x0 + door.x1) / 2, door.h + 0.045, Z1 - 0.05, { rz: Math.PI / 2 });
 
   k.build(scene);
+  movers.build(scene);
 
   /* shade in the corners and under things */
   blocks.push({ x0: X0 - 1, x1: X0, y0: 0, y1: H, z0: Z0, z1: hall.z1, a: 1 }, { x0: X1, x1: X1 + 1, y0: 0, y1: H, z0: Z0, z1: Z1, a: 1 }, { x0: X0, x1: X1, y0: 0, y1: H, z0: Z0 - 1, z1: Z0, a: 1 },
@@ -222,40 +239,39 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   film(v(hall.x0, 0, Z1), px, pz, py, HALL.w, HALL.d, 0.95); film(v(dark.x0, 0, Z1 + T), px, pz, py, DARK.w, DARK.d - T, 0.95);
   film(v(X0, H, Z0), px, pz, v(0, -1, 0), SIZE.w, SIZE.d, 0.4);
   film(v(X0, 0, Z0), px, py, pz, SIZE.w, H, 0.5);
-  film(v(X0, 0, Z0), pz, py, px, hall.z1 - Z0, H, 0.5, (s, t) => s > wz(5.97) - Z0 && s < wz(6.73) - Z0 && t < 2);
+  film(v(X0, 0, Z0), pz, py, px, hall.z1 - Z0, H, 0.5, (s, t) => s > ITEMS.mirror.y + 0.02 && s < ITEMS.mirror.y + ITEMS.mirror.d - 0.02 && t < 2);
   film(v(X1, 0, Z0), pz, py, v(-1, 0, 0), SIZE.d, H, 0.5, (s, t) => s > w0 - Z0 - 0.06 && s < w1 - Z0 + 0.06 && t > WINDOWS.sill - 0.03 && t < WINDOWS.top + 0.03);
   film(v(hall.x1, 0, Z1), px, py, v(0, 0, -1), X1 - hall.x1, H, 0.5, (s, t) => s > door.x0 - hall.x1 && s < door.x1 - hall.x1 && t < door.h);
 
   const floors: Rect[] = [{ x0: X0, x1: X1, z0: Z0, z1: Z1 }, { x0: hall.x0, x1: hall.x1, z0: Z1 - 1, z1: hall.z1 }, { x0: door.x0, x1: door.x1, z0: Z1 - 1, z1: Z1 + 1 }, { x0: dark.x0, x1: dark.x1, z0: Z1 + T, z1: dark.z1 }];
-  let open = 0, night = 0;
-  let dayEnv: THREE.Texture | null = null, darkEnv: THREE.Texture | null = null;
-  const env = 0.62, apply = () => {
-    for (const [l, i] of white) l.intensity = i * (1 - night); // dimmed, never removed: changing the number of lights rebuilds every shader
-    for (const [l, i] of red) l.intensity = i * night;
-    if (dayEnv && darkEnv) { scene.environment = night > 0.5 ? darkEnv : dayEnv; scene.environmentIntensity = env * Math.abs(1 - night * 2); }
-    else scene.environmentIntensity = env * (1 - night);
-    curtain.scale.x = 1 - open * 0.8;
-    curtain.scale.z = 1 + open * 1.4;
-  };
-  apply();
-  /** Steel and glass should reflect this room, not a stock one: looked at once from each side of the curtain. */
+  let open = 0;
+  scene.environmentIntensity = 0.62;
+  const draw = () => { curtain.scale.x = 1 - open * 0.8; curtain.scale.z = 1 + open * 1.4; };
+  draw();
+  /** Steel and glass should reflect this room, not a stock one: looked at once, when everything is in. */
   const reflect = () => {
+    const p = new THREE.PMREMGenerator(renderer);
     mirrors.forEach((g) => { g.visible = false; });
-    const p = new THREE.PMREMGenerator(renderer), was = night, see = (n: number, at: THREE.Vector3) => { night = n; apply(); return p.fromScene(scene, 0, 0.1, 30, { size: 256, position: at }).texture; };
     renderer.shadowMap.needsUpdate = true;
-    const a = see(0, v(wx(4.6), 2.2, wz(1.6))), b = see(1, v(wx(5.5), 1.6, wz(8)));
-    dayEnv = a; darkEnv = b; night = was;
-    p.dispose();
+    scene.environment = p.fromScene(scene, 0, 0.1, 30, { size: 256, position: v(wx(6.6), 1.9, wz(3.6)) }).texture;
     mirrors.forEach((g) => { g.visible = true; });
-    apply();
+    p.dispose();
+    // Light that has bounced: measured on a grid through the room, twice over, so white walls lift each other and birch warms what is near it.
+    const grid = new LightProbeGridWebGL(SIZE.w, H, SIZE.d, 11, 3, 8);
+    grid.position.set(0, H / 2, 0);
+    scene.add(grid);
+    mirrors.forEach((g) => { g.visible = false; });
+    grid.bake(renderer, scene, { cubemapSize: 8, near: 0.05, far: 40, bounces: 1 });
+    grid.intensity = 0.8;
+    mirrors.forEach((g) => { g.visible = true; });
+    renderer.shadowMap.needsUpdate = true;
   };
   const ease = (x: number, to: number, dt: number) => (Math.abs(to - x) < 0.004 ? to : x + (to - x) * Math.min(1, dt * 6));
   const tick = (dt: number, at: THREE.Vector3) => {
-    const near = at.x > door.x0 - 0.5 && at.x < door.x1 + 0.5 && Math.abs(at.z - Z1) < 1.05, inside = at.z > Z1 + 0.02 && at.x > hall.x1;
-    const o = ease(open, near ? 1 : 0, dt), d = ease(night, inside ? 1 : 0, dt);
-    if (o === open && d === night) return false;
-    open = o; night = d;
-    apply();
+    const near = at.x > door.x0 - 0.5 && at.x < door.x1 + 0.5 && Math.abs(at.z - Z1) < 1.05, o = ease(open, near ? 1 : 0, dt);
+    if (o === open) return false;
+    open = o;
+    draw();
     return true;
   };
 
@@ -263,7 +279,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   const old = { wood: m.birch, woodDark: m.plinth, steel: m.steel, white: m.white, black: m.black, glass: m.glass, cork: m.birch, enamel: m.paintedSteel };
   return {
     scene, solids, floors, mats: old, sun, blind: new THREE.Object3D(), clock: { minute: new THREE.Object3D(), hour: new THREE.Object3D() }, apron: new THREE.Group(),
-    table: () => new THREE.Group(), named: (at, from) => at.z > Z1 === from.z > Z1 && Math.hypot(at.x - from.x, at.z - from.z) < 3.2, relight: () => { renderer.shadowMap.needsUpdate = true; }, tick, ready: Promise.all(models).then(reflect),
+    table: () => new THREE.Group(), named: (at, from) => at.z > Z1 === from.z > Z1 && Math.hypot(at.x - from.x, at.z - from.z) < 3.2, relight: () => { renderer.shadowMap.needsUpdate = true; }, tick, ready: Promise.all(models).then(reflect), use: (g) => uses.forEach((f) => f(g)),
   };
 }
 
