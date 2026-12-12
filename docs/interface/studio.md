@@ -44,6 +44,11 @@ the gesture, almost no text, sound. Add: a first-person room, and a print at the
   cyanotypes, a clean sink, a dirty sink with orange hand cleaner; towels and cloths in reach everywhere. Cleaning up
   is the last step of each inky process.
 - Dressed from the start: apron and gloves on.
+- **Look**: a small print studio, warm but modern, kept spotless. Light birch and white cabinets, steel, glass; slim linear
+  LED lights. Nothing rusty, antique, ornamental or ink-splattered. Sinks and tables are closed with cabinets below.
+- **Plan**: the user's own sketch of their class studio (2026-12-12): worktops and sinks along the walls, a towel table
+  between the two sinks for blotting paper, the press, six tables in the middle, racks and the UV unit by the curtain
+  door, and a darkroom behind it. Three of the six middle tables are left empty for processes not learned yet.
 - Models come from pictures the user has approved, one object per picture (`studio-props/`, not in git).
 
 ## How it is built
