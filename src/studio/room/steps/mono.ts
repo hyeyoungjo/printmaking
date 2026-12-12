@@ -75,41 +75,82 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
   const inkTex = new THREE.CanvasTexture(ink);
   inkTex.colorSpace = THREE.SRGBColorSpace;
 
+  /* what wet ink mirrors: the lamps overhead as long bright bars and a window to one side, the rest of the room dim.
+     The room's own surroundings are too even to show a wet surface as wet. */
+  const sheen = () => {
+    const made = game.scene.userData.inkSheen as THREE.Texture | undefined;
+    if (made) return made;
+    // Lamps are many times brighter than anything they light, and it is that difference a wet surface shows.
+    const W = 256, H = 128, d = new Uint16Array(W * H * 4), half = THREE.DataUtils.toHalfFloat;
+    const lit = (u: number, v: number) => { // v 0 is straight up
+      let l = 0.34 - 0.2 * v;
+      for (const [u0, w] of [[0.06, 0.13], [0.33, 0.11], [0.58, 0.15], [0.84, 0.09]]) l += 34 * Math.max(0, 1 - Math.abs(u - u0 - w / 2) / (w / 2)) ** 0.35 * Math.max(0, 1 - Math.abs(v - 0.15) / 0.022) ** 0.5;
+      l += 9 * Math.max(0, Math.min(1, (0.115 - Math.abs(u - 0.5)) / 0.012)) * Math.max(0, Math.min(1, (0.085 - Math.abs(v - 0.39)) / 0.012));
+      return l;
+    };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const l = lit((x + 0.5) / W, 1 - (y + 0.5) / H), i = (y * W + x) * 4; d[i] = half(l); d[i + 1] = half(l); d[i + 2] = half(l * 1.03); d[i + 3] = half(1); }
+    const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.HalfFloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+    game.scene.userData.inkSheen = t;
+    return t;
+  };
+  /* wet ink: colour and cover from its canvas, the way it catches light from its relief */
+  interface Relief { data: Uint8Array; tex: THREE.DataTexture }
+  const reliefTex = (w: number, h: number): Relief => {
+    const data = new Uint8Array(w * h * 4); for (let i = 0; i < data.length; i += 4) { data[i] = data[i + 1] = 128; data[i + 2] = 255; data[i + 3] = 255; }
+    const tex = new THREE.DataTexture(data, w, h); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
+    return { data, tex };
+  };
+  const wet = (map: THREE.Texture, n: Relief) => new THREE.MeshPhysicalMaterial({ map, transparent: true, roughness: press ? 0.16 : 0.26, normalMap: n.tex, clearcoat: press ? 0.7 : 0.35, clearcoatRoughness: 0.1, envMap: sheen(), envMapIntensity: 1, depthWrite: false });
+  const SCW0 = 640, plateN = reliefTex(CW, CH);
+
   /* the plate */
   const plate = new THREE.Group(), thick = press ? 0.004 : 0.009;
   plate.position.copy(P);
   const sheetOfPlate = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.012, thick, ph + 0.012), new THREE.MeshStandardMaterial(press ? { color: "#d9ecf2", roughness: 0.08, transparent: true, opacity: 0.3 } : { color: "#e6edf0", roughness: 0.25, transparent: true, opacity: 0.72 }));
   sheetOfPlate.position.y = thick / 2; sheetOfPlate.castShadow = !press;
   const rim = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.013, thick * 0.9, 0.0015), m.glassEdge); rim.position.set(0, thick / 2, (ph + 0.012) / 2);
-  const film = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshStandardMaterial({ map: inkTex, transparent: true, roughness: press ? 0.24 : 0.42, depthWrite: false }));
+  const film = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), wet(inkTex, plateN));
   film.rotation.x = -Math.PI / 2; film.position.y = thick + 0.0004;
   plate.add(sheetOfPlate, film); if (press) plate.add(rim);
   G.add(plate);
 
   /* the slab: a sheet of glass where ink is put down, mixed and rolled out before any of it goes on the plate */
-  const SW = 0.34, SH = 0.26, S = new THREE.Vector3(-0.43, 0, 0.17), SCW = 384, SCH = Math.round(384 * SH / SW);
+  const SW = 0.34, SH = 0.26, S = new THREE.Vector3(-0.43, 0, 0.17), SCW = SCW0, SCH = Math.round(SCW0 * SH / SW), slabN = reliefTex(SCW, SCH);
   const slabInk = canvas(SCW, SCH), slabCtx = slabInk.getContext("2d", { willReadFrequently: true })!, slabTex = new THREE.CanvasTexture(slabInk);
   slabTex.colorSpace = THREE.SRGBColorSpace;
-  const grain = canvas(128, 128), gg = grain.getContext("2d")!; // the pebbled skin of rolled ink
-  for (let i = 0; i < 128 * 128; i++) { const v = 110 + Math.random() * 90; gg.fillStyle = `rgb(${v},${v},${v})`; gg.fillRect(i % 128, Math.floor(i / 128), 1, 1); }
-  const grainTex = new THREE.CanvasTexture(grain); grainTex.wrapS = grainTex.wrapT = THREE.RepeatWrapping; grainTex.repeat.set(5, 5);
-  const wet = (map: THREE.Texture) => new THREE.MeshStandardMaterial({ map, transparent: true, roughness: press ? 0.22 : 0.4, bumpMap: grainTex, bumpScale: 1.2, depthWrite: false });
   const slab = new THREE.Group();
   slab.position.copy(S);
-  { const glass = new THREE.Mesh(new THREE.BoxGeometry(SW + 0.02, 0.006, SH + 0.02), new THREE.MeshStandardMaterial({ color: "#eef4f2", roughness: 0.06, transparent: true, opacity: 0.55 })), edge = new THREE.Mesh(new THREE.BoxGeometry(SW + 0.021, 0.0055, 0.0015), m.glassEdge), on = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), wet(slabTex));
+  { const glass = new THREE.Mesh(new THREE.BoxGeometry(SW + 0.02, 0.006, SH + 0.02), new THREE.MeshStandardMaterial({ color: "#eef4f2", roughness: 0.06, transparent: true, opacity: 0.55 })), edge = new THREE.Mesh(new THREE.BoxGeometry(SW + 0.021, 0.0055, 0.0015), m.glassEdge), on = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), wet(slabTex, slabN));
     glass.position.y = 0.003; edge.position.set(0, 0.003, (SH + 0.02) / 2); on.rotation.x = -Math.PI / 2; on.position.y = 0.0065; slab.add(glass, edge, on); }
   G.add(slab);
   // How thick the ink lies, in films: 1 is a good even skin, a dab from the knife is dozens. Colour is in the canvas.
-  interface Surface { ctx: CanvasRenderingContext2D; cw: number; ch: number; w: number; h: number; tex: THREE.Texture; give: number; amt: Float32Array; px: number }
-  const surface = (ctx: CanvasRenderingContext2D, cw: number, ch: number, w: number, h: number, tex: THREE.Texture, give: number): Surface => ({ ctx, cw, ch, w, h, tex, give, amt: new Float32Array(cw * ch), px: (w / cw) * (h / ch) });
-  const onPlateInk = surface(inkCtx, CW, CH, pw, ph, inkTex, 0.34), onSlab = surface(slabCtx, SCW, SCH, SW, SH, slabTex, 0.4);
+  // How ink lies on a surface. amt is its thickness in films (1 is a good even skin, a knife-load is dozens), bump is
+  // the fine relief the last tool left in it (the pebbled skin a roller pulls up), and the colour is in the canvas.
+  // Both thickness and relief become a height, and the height a normal map: thick ink catches the lamps as a wet
+  // mound does, rolled ink glitters in points.
+  interface Surface { ctx: CanvasRenderingContext2D; cw: number; ch: number; w: number; h: number; tex: THREE.Texture; give: number; amt: Float32Array; bump: Float32Array; n: Relief; px: number }
+  const surface = (ctx: CanvasRenderingContext2D, cw: number, ch: number, w: number, h: number, tex: THREE.Texture, give: number, n: Relief): Surface => ({ ctx, cw, ch, w, h, tex, give, n, amt: new Float32Array(cw * ch), bump: new Float32Array(cw * ch), px: (w / cw) * (h / ch) });
+  const onPlateInk = surface(inkCtx, CW, CH, pw, ph, inkTex, 0.34, plateN), onSlab = surface(slabCtx, SCW, SCH, SW, SH, slabTex, 0.5, slabN);
   const seen = (amount: number) => Math.round(255 * (1 - Math.exp(-amount * 2.6))); // a thin film lets the glass show through
+  const high = (f: Surface, at: number) => 0.95 * Math.log1p(f.amt[at] / 3) + f.bump[at];
+  /** Works out the slopes of the ink again inside a rectangle that has changed. */
+  const relief = (f: Surface, x0: number, y0: number, x1: number, y1: number) => {
+    x0 = Math.max(0, x0 - 1); y0 = Math.max(0, y0 - 1); x1 = Math.min(f.cw, x1 + 1); y1 = Math.min(f.ch, y1 + 1);
+    const d = f.n.data, K = 2.6;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const at = y * f.cw + x, l = high(f, x > 0 ? at - 1 : at), r = high(f, x < f.cw - 1 ? at + 1 : at), u = high(f, y > 0 ? at - f.cw : at), dn = high(f, y < f.ch - 1 ? at + f.cw : at);
+      const nx = (l - r) * K, ny = (dn - u) * K, k = 127 / Math.hypot(nx, ny, 1), i = ((f.ch - 1 - y) * f.cw + x) * 4;
+      d[i] = 128 + nx * k; d[i + 1] = 128 + ny * k; d[i + 2] = 128 + k;
+    }
+    f.n.tex.needsUpdate = true;
+  };
   /** Takes ink off a surface: all of it, or leaving a share as a ghost. */
   const thin = (f: Surface, keep: number) => {
     const img = f.ctx.getImageData(0, 0, f.cw, f.ch), d = img.data;
-    for (let i = 0; i < f.amt.length; i++) { f.amt[i] *= keep; d[i * 4 + 3] = seen(f.amt[i]); }
-    f.ctx.putImageData(img, 0, 0); f.tex.needsUpdate = true;
+    for (let i = 0; i < f.amt.length; i++) { f.amt[i] *= keep; f.bump[i] *= keep; d[i * 4 + 3] = seen(f.amt[i]); }
+    f.ctx.putImageData(img, 0, 0); f.tex.needsUpdate = true; relief(f, 0, 0, f.cw, f.ch);
   };
+  const cover = (f: Surface) => { let n = 0; for (let i = 0; i < f.amt.length; i += 16) if (f.amt[i] > 0.1) n++; return n / (f.amt.length / 16); };
 
   /* inks, each in its own jar */
   const colours = press ? INKS : ACRYLICS, jars: THREE.Mesh[] = [];
@@ -124,7 +165,12 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
     jars.push(body);
   });
   /* the roller, and for the gel plate the baren that rubs the paper down */
-  const rollerMat = new THREE.MeshStandardMaterial({ color: "#1b1c1e", roughness: 0.3 }), bare = new THREE.Color("#1b1c1e");
+  // The roller's skin, cell by cell across it and around it: how much ink each bit carries and of what colour.
+  const ACROSS = 64, AROUND = 128, CELLS = ACROSS * AROUND, CIRC = 2 * Math.PI * 0.021, CELL = 0.1 * CIRC / CELLS, HOLDS = 2.2;
+  const skin = { load: new Float32Array(CELLS), rgb: new Float32Array(CELLS * 3).fill(0.03), turn: 0 };
+  const skinPic = canvas(AROUND, ACROSS), skinCtx = skinPic.getContext("2d")!, skinTex = new THREE.CanvasTexture(skinPic);
+  skinTex.colorSpace = THREE.SRGBColorSpace; skinTex.wrapS = THREE.RepeatWrapping;
+  const rollerMat = new THREE.MeshStandardMaterial({ color: "#ffffff", map: skinTex, roughness: 0.3 });
   const br = brayer(m), rest = new THREE.Vector3(0.02, 0, 0.31), tool = { held: false, on: null as Surface | null, colour: null as string | null, load: 0, last: null as THREE.Vector3 | null, to: rest.clone(), speed: 0 };
   br.roll.material = rollerMat;
   br.g.position.copy(rest);
@@ -262,67 +308,124 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
     ctx.beginPath(); ctx.moveTo((a.x / pw + 0.5) * CW, (a.z / ph + 0.5) * CH); ctx.lineTo((b.x / pw + 0.5) * CW, (b.z / ph + 0.5) * CH); ctx.stroke(); ctx.restore();
   };
   /** One pass of the roller over wet ink. Ink is a material: wherever roller and surface touch, each gives the other
-   *  some of what it carries, until both hold the same thin film. So a blob on the slab comes up onto the roller and
-   *  is laid down again beside it; two colours rolled together become a third, as pigments do (blue and yellow go
-   *  green); a loaded roller leaves its film on a bare plate and runs dry doing it; and a roller taken over another
-   *  colour comes away dirty. */
-  const rollerRGB = [0.03, 0.03, 0.03], streak = Array.from({ length: 24 }, () => 0.86 + Math.random() * 0.24), ROLLER = 0.1 * 0.13; // the roller's own skin, in square meters
+   *  some of what it carries, until both hold the same thin film. The roller's skin is kept bit by bit, so what it
+   *  lifts from a blob it lays down again one turn later, in the same stripe; two colours rolled together streak, then
+   *  marble, then become a third, as pigments do; a loaded roller leaves its film on a bare plate and runs dry doing
+   *  it; and wherever it has been, the ink is left pulled up into fine points. */
   const lin = (v: number) => Math.pow(v / 255, 2.2), out = (v: number) => Math.round(255 * Math.pow(v, 1 / 2.2));
+  const pebbles = (() => { // smooth noise, a millimetre or so across, for the skin a roller leaves
+    const n = 128, a = new Float32Array(n * n), b = new Float32Array(n * n);
+    for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let s = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) s += a[((y + j + n) % n) * n + (x + i + n) % n] * (i || j ? 0.6 : 1); b[y * n + x] = s / 2.6; }
+    return b;
+  })();
+  const bare = [0.012, 0.012, 0.013];
+  const showSkin = () => {
+    const img = skinCtx.createImageData(AROUND, ACROSS), d = img.data;
+    let sum = 0;
+    for (let c = 0; c < CELLS; c++) { const k = Math.min(1, skin.load[c] * 2.5); sum += skin.load[c]; for (let j = 0; j < 3; j++) d[c * 4 + j] = out(bare[j] + (skin.rgb[c * 3 + j] - bare[j]) * k); d[c * 4 + 3] = 255; }
+    skinCtx.putImageData(img, 0, 0); skinTex.needsUpdate = true;
+    tool.load = sum / CELLS;
+  };
+  const cleanRoller = () => { skin.load.fill(0); skin.rgb.fill(0.03); showSkin(); };
   const roll = (f: Surface, a: THREE.Vector3, b: THREE.Vector3) => {
     const ax = (a.x / f.w + 0.5) * f.cw, ay = (a.z / f.h + 0.5) * f.ch, bx = (b.x / f.w + 0.5) * f.cw, by = (b.z / f.h + 0.5) * f.ch, len = Math.hypot(bx - ax, by - ay);
     if (len < 0.5) return;
-    const half = 0.05 / f.w * f.cw, ux = (bx - ax) / len, uy = (by - ay) / len, pad = half + 2;
+    const half = 0.05 / f.w * f.cw, ux = (bx - ax) / len, uy = (by - ay) / len, pad = half + 2, way = uy >= 0 ? 1 : -1;
     const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - pad)), y0 = Math.max(0, Math.floor(Math.min(ay, by) - pad)), x1 = Math.min(f.cw, Math.ceil(Math.max(ax, bx) + pad)), y1 = Math.min(f.ch, Math.ceil(Math.max(ay, by) + pad));
     if (x1 <= x0 || y1 <= y0) return;
-    const img = f.ctx.getImageData(x0, y0, x1 - x0, y1 - y0), d = img.data, got = [0, 0, 0], unit = f.px / ROLLER; // one pixel of film, as a share of what the roller holds
-    let came = 0;
+    const img = f.ctx.getImageData(x0, y0, x1 - x0, y1 - y0), d = img.data, unit = f.px / CELL; // one pixel of film, as a share of what one bit of the skin holds
+    const perPx = f.w / f.cw / CIRC * AROUND, ox = Math.floor(Math.random() * 128), oy = Math.floor(Math.random() * 128);
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-      const rx = x + 0.5 - ax, ry = y + 0.5 - ay, along = rx * ux + ry * uy, across = -rx * uy + ry * ux;
+      const rx = x + 0.5 - ax, ry = y + 0.5 - ay, along = rx * ux + ry * uy, across = (-rx * uy + ry * ux) * way;
       if (along < 0 || along > len || Math.abs(across) > half) continue;
-      const at = y * f.cw + x, i = ((y - y0) * (x1 - x0) + (x - x0)) * 4, has = f.amt[at], load = tool.load;
-      const edge = Math.abs(across) > half - 2 ? 1.2 : 1, tack = (0.72 + Math.random() * 0.56) * streak[Math.floor((across / half * 0.5 + 0.5) * 23.99)]; // never quite even: that is the pebbled skin
-      const want = load * edge * tack;
-      let next = has + (want - has) * f.give; // toward the same film on both
-      if (next < has) next = Math.max(next, has - Math.max(0, 1.5 - load) / unit * 0.02, has - 6); // a roller only lifts so much from a pile in one turn
-      if (next > has) { // the roller lays some down
-        const share = (next - has) / Math.max(0.004, next);
-        if (has < 0.01) { d[i] = out(rollerRGB[0]); d[i + 1] = out(rollerRGB[1]); d[i + 2] = out(rollerRGB[2]); }
-        else for (let c = 0; c < 3; c++) d[i + c] = out(Math.exp((1 - share) * Math.log(Math.max(0.02, lin(d[i + c]))) + share * Math.log(rollerRGB[c])));
-      } else if (has > 0.01) { // the roller lifts some, and takes its colour with it
-        const up = (has - next) * unit, share = Math.min(0.95, up / (up + Math.max(0.01, load)));
-        for (let c = 0; c < 3; c++) rollerRGB[c] = Math.exp((1 - share) * Math.log(rollerRGB[c]) + share * Math.log(Math.max(0.02, lin(d[i + c]))));
-        came += up;
+      const around = Math.floor(skin.turn + way * along * perPx + Math.random() - 0.5), c = Math.max(0, Math.min(ACROSS - 1, Math.floor((across / half * 0.5 + 0.5) * ACROSS + Math.random() - 0.5))) * AROUND + ((around % AROUND) + AROUND) % AROUND, c3 = c * 3;
+      const at = y * f.cw + x, i = ((y - y0) * (x1 - x0) + (x - x0)) * 4, has = f.amt[at], load = skin.load[c];
+      const touch = Math.min(1, (half - Math.abs(across)) / (half * 0.16)); // the ends of a roller bear less
+      let next = has + (load * (0.92 + Math.random() * 0.16) - has) * f.give * touch; // toward the same film on both
+      if (next < has) next = has - Math.min(has - next, 6, Math.max(0, HOLDS - load) / unit); // a roller only lifts so much from a pile in one turn
+      else next = has + Math.min(next - has, load / unit);
+      // Where the two films meet they become one and split again, so each side leaves with some of the other's colour.
+      if (has < 0.01) { if (next > has) for (let k = 0; k < 3; k++) d[i + k] = out(skin.rgb[c3 + k]); }
+      else if (load < 0.01) { const share = Math.min(0.95, (has - next) * unit / 0.01); for (let k = 0; k < 3; k++) skin.rgb[c3 + k] = Math.exp((1 - share) * Math.log(skin.rgb[c3 + k]) + share * Math.log(Math.max(0.02, lin(d[i + k])))); }
+      else {
+        const mine = Math.min(has, 3) / (Math.min(has, 3) + Math.min(load, 3)), onto = 0.7 * (1 - mine) * touch, back = Math.min(0.6, 0.7 * mine * unit * Math.min(4, has / Math.max(0.05, load)));
+        for (let k = 0; k < 3; k++) { const here = Math.log(Math.max(0.02, lin(d[i + k]))), there = Math.log(skin.rgb[c3 + k]); d[i + k] = out(Math.exp(here + (there - here) * onto)); skin.rgb[c3 + k] = Math.exp(there + (here - there) * back); }
       }
-      if (has > 0.05 && load > 0.05) { // and where both are wet, the colours work into each other
-        const w = 0.2 * Math.min(1, load) / (Math.min(1, load) + Math.min(1, has));
-        for (let c = 0; c < 3; c++) { const here = Math.max(0.02, lin(d[i + c])); d[i + c] = out(Math.exp((1 - w) * Math.log(here) + w * Math.log(rollerRGB[c]))); rollerRGB[c] = Math.exp((1 - unit * 0.3) * Math.log(rollerRGB[c]) + unit * 0.3 * Math.log(here)); }
-      }
-      tool.load = Math.max(0, Math.min(1.6, load - (next - has) * unit));
+      skin.load[c] = Math.max(0, Math.min(HOLDS, load - (next - has) * unit));
       f.amt[at] = next;
+      // the skin it leaves: fine points on a thin film, coarse ones where there is too much ink
+      f.bump[at] = next < 0.02 ? 0 : pebbles[((y + oy) & 127) * 128 + ((x + ox) & 127)] * (0.07 + 0.2 * Math.min(1, next / 1.5) + 0.3 * Math.min(1, Math.max(0, next - 3) / 20));
       d[i + 3] = seen(next);
     }
-    void got; void came;
+    skin.turn += way * len * perPx;
     f.ctx.putImageData(img, x0, y0);
     f.tex.needsUpdate = true;
-    rollerMat.color.setRGB(rollerRGB[0], rollerRGB[1], rollerRGB[2]).lerp(bare, 1 - Math.min(1, tool.load * 2.5));
+    relief(f, x0, y0, x1, y1);
+    showSkin();
   };
-  /** A dab of ink on the slab, as from a knife or a tube. */
-  const dab = (hex: string) => {
-    const cx = (0.2 + Math.random() * 0.6) * SCW, cy = (0.25 + Math.random() * 0.5) * SCH, c = new THREE.Color(hex), rgb = [out(Math.max(0.02, c.r)), out(Math.max(0.02, c.g)), out(Math.max(0.02, c.b))];
-    const img = slabCtx.getImageData(0, 0, SCW, SCH), d = img.data, lumps = Array.from({ length: 5 }, () => [cx + (Math.random() - 0.5) * 22, cy + (Math.random() - 0.5) * 14, 9 + Math.random() * 7]);
-    for (let y = 0; y < SCH; y++) for (let x = 0; x < SCW; x++) {
-      let thick = 0;
-      for (const [lx, ly, lr] of lumps) { const q = 1 - Math.hypot(x - lx, y - ly) / lr; if (q > 0) thick = Math.max(thick, 22 + q * 60); } // piled up, highest in the middle
-      if (!thick) continue;
-      const at = y * SCW + x, i = at * 4, has = onSlab.amt[at], share = thick / (thick + has);
-      for (let k = 0; k < 3; k++) d[i + k] = has < 0.01 ? rgb[k] : out(Math.exp((1 - share) * Math.log(Math.max(0.02, lin(d[i + k]))) + share * Math.log(lin(rgb[k]))));
-      onSlab.amt[at] = has + thick;
+  /** A knife-load of ink wiped off onto the slab: a heap where the knife lands, a ridged smear trailing from it, a lip
+   *  where the blade lifts. from and to are how far along the wipe this call lays (0 to 1), so it can follow the knife. */
+  interface Wipe { cx: number; cy: number; ux: number; uy: number; len: number; wide: number; rgb: number[]; phase: number[] }
+  const wipe = (hex: string): Wipe => {
+    const c = new THREE.Color(hex), turn = -0.5 + Math.random() * 1.0 + (Math.random() < 0.5 ? Math.PI : 0), len = 110 + Math.random() * 40;
+    return { cx: (0.26 + Math.random() * 0.48) * SCW, cy: (0.3 + Math.random() * 0.4) * SCH, ux: Math.cos(turn), uy: Math.sin(turn), len, wide: 20 + Math.random() * 6, rgb: [out(Math.max(0.02, c.r)), out(Math.max(0.02, c.g)), out(Math.max(0.02, c.b))], phase: Array.from({ length: 6 }, () => Math.random() * 6.28) };
+  };
+  const smear = (w: Wipe, from: number, to: number) => {
+    const sx = w.cx - w.ux * w.len / 2, sy = w.cy - w.uy * w.len / 2, r = w.len / 2 + w.wide + 20;
+    const x0 = Math.max(0, Math.floor(w.cx - r)), y0 = Math.max(0, Math.floor(w.cy - r)), x1 = Math.min(SCW, Math.ceil(w.cx + r)), y1 = Math.min(SCH, Math.ceil(w.cy + r));
+    const img = slabCtx.getImageData(x0, y0, x1 - x0, y1 - y0), d = img.data, P = w.phase;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const rx = x + 0.5 - sx, ry = y + 0.5 - sy, s = rx * w.ux + ry * w.uy, t = -rx * w.uy + ry * w.ux;
+      if (s < w.len * from - (from === 0 ? 30 : 0) || s >= w.len * to + (to === 1 ? 8 : 0)) continue;
+      const q = t > 0 ? 0 : 2.4, edge = w.wide * (0.8 + 0.2 * Math.sin(s * 0.043 + P[0] + q) + 0.1 * Math.sin(s * 0.104 + P[1] - q) + 0.035 * Math.sin(s * 0.29 + P[5] + q)) * (s > w.len * 0.6 ? 1 - 0.5 * Math.pow((s - w.len * 0.6) / (w.len * 0.4), 2) : 1);
+      const lean = Math.atan2(t, s - 14), heap = 1 - Math.hypot((s - 14) / 27, t / (w.wide * 0.95)) / (1 + 0.13 * Math.sin(lean * 2 + P[2]) + 0.08 * Math.sin(lean * 5 + P[4])); // where the knife lands
+      let thick = heap > 0 ? 110 * Math.pow(heap, 0.75) * (0.88 + 0.12 * Math.sin(t * 0.33 + s * 0.21 + P[2])) : 0;
+      if (s > 0 && s < w.len + 4 && Math.abs(t) < edge) { // the smear, combed by the blade, with a ridge down each side
+        const along = 30 - 20 * s / w.len, comb = 0.55 + 0.28 * Math.sin(t * 0.7 + s * 0.012 + P[3]) + 0.17 * Math.sin(t * 1.9 - s * 0.02 + P[4]);
+        const side = 16 * Math.exp(-Math.pow((Math.abs(t) - edge + 2.5) / 1.8, 2)), lip = 26 * Math.exp(-Math.pow((s - w.len + 1) / 2.6, 2));
+        thick = Math.max(thick, (along * comb + side + lip) * Math.min(1, (edge - Math.abs(t)) / 1.5) * Math.min(1, (w.len + 4 - s) / 2));
+      }
+      if (thick < 0.05) continue;
+      const at = y * SCW + x, i = ((y - y0) * (x1 - x0) + (x - x0)) * 4, has = onSlab.amt[at], share = thick / (thick + has);
+      for (let k = 0; k < 3; k++) d[i + k] = has < 0.01 ? w.rgb[k] : out(Math.exp((1 - share) * Math.log(Math.max(0.02, lin(d[i + k]))) + share * Math.log(lin(w.rgb[k]))));
+      onSlab.amt[at] = has + thick; onSlab.bump[at] = 0;
       d[i + 3] = seen(onSlab.amt[at]);
     }
-    slabCtx.putImageData(img, 0, 0);
+    slabCtx.putImageData(img, x0, y0);
     slabTex.needsUpdate = true;
+    relief(onSlab, x0, y0, x1, y1);
   };
-  const cover = (ctx: CanvasRenderingContext2D) => { const d = ctx.getImageData(0, 0, CW, CH).data; let n = 0; for (let i = 3; i < d.length; i += 64) if (d[i] > 60) n++; return n / (d.length / 64); };
+  /* the palette knife that brings ink from a jar to the slab */
+  const knife = new THREE.Group(), knifeRest = new THREE.Vector3(-0.66, 0.004, 0.06);
+  { const shape = new THREE.Shape(); shape.moveTo(0, -0.004); shape.lineTo(0.075, -0.011); shape.quadraticCurveTo(0.098, 0, 0.075, 0.011); shape.lineTo(0, 0.004); shape.closePath();
+    const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.0006, bevelEnabled: false }).rotateX(Math.PI / 2), m.chrome), grip = new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.075, 6, 12).rotateZ(Math.PI / 2), m.birch);
+    grip.position.set(-0.045, 0.004, 0); blade.castShadow = grip.castShadow = true; knife.add(blade, grip); }
+  knife.position.copy(knifeRest); knife.rotation.y = 0.5;
+  G.add(knife);
+  const knifeInk = new THREE.Mesh(new THREE.SphereGeometry(0.011, 14, 10), new THREE.MeshPhysicalMaterial({ roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.08 }));
+  knifeInk.scale.set(1.5, 0.5, 0.9); knifeInk.position.set(0.07, 0.004, 0); knifeInk.visible = false; knife.add(knifeInk);
+  let knifeBusy = false;
+  const waiting: (() => void)[] = []; // asked for while the knife was still out
+  /** Takes a knife-load from a jar and wipes it off on the slab. */
+  const dab = (hex: string, jar: THREE.Object3D, done: () => void) => {
+    if (knifeBusy) { waiting.push(() => dab(hex, jar, done)); return; }
+    knifeBusy = true;
+    const w = wipe(hex), from = knife.position.clone(), over = jar.parent!.position.clone().setY(0.1), turn = Math.atan2(-w.uy, w.ux);
+    const spot = (s: number) => new THREE.Vector3(S.x + ((w.cx + w.ux * w.len * (s - 0.5)) / SCW - 0.5) * SW, 0.012, S.z + ((w.cy + w.uy * w.len * (s - 0.5)) / SCH - 0.5) * SH);
+    // the blade's tip is 0.085 along the knife from its origin: hold the knife so the tip is on the point wanted
+    const hold = (p: THREE.Vector3, yaw: number, tilt: number) => { knife.rotation.set(0, yaw, tilt); knife.position.set(p.x - Math.cos(yaw) * 0.085, p.y + Math.sin(-tilt) * 0.085, p.z + Math.sin(yaw) * 0.085); };
+    (knifeInk.material as THREE.MeshPhysicalMaterial).color.set(hex);
+    let laid = 0;
+    game.tween(waiting.length ? 1.0 : 1.5, (k) => {
+      if (k < 0.3) { const e = ease(k / 0.3); knife.position.lerpVectors(from, over, e); knife.position.y += Math.sin(e * Math.PI) * 0.05; knife.rotation.set(0, 0.5, -0.9 * e); }
+      else if (k < 0.4) { knifeInk.visible = true; knife.position.copy(over).setY(0.1 - Math.sin((k - 0.3) / 0.1 * Math.PI) * 0.035); }
+      else if (k < 0.62) { const e = ease((k - 0.4) / 0.22), a = spot(0).setY(0.03); hold(new THREE.Vector3().lerpVectors(over, a, e).setY(0.1 - 0.07 * e + Math.sin(e * Math.PI) * 0.04), 0.5 + (turn + Math.PI - 0.5) * e, -0.9 + 0.55 * e); }
+      else if (k < 0.9) { const e = (k - 0.62) / 0.28, p = spot(e); hold(p, turn + Math.PI, -0.35); if (e > laid + 0.08 || e > 0.99) { smear(w, laid, Math.min(1, e)); laid = Math.min(1, e); if (laid > 0.3) knifeInk.visible = false; } }
+      else { if (laid < 1) { smear(w, laid, 1); laid = 1; } const e = ease((k - 0.9) / 0.1); knife.position.lerp(knifeRest, e); knife.rotation.set(0, 0.5, 0); }
+    }, () => { knife.position.copy(knifeRest); knife.rotation.set(0, 0.5, 0); knifeInk.visible = false; knifeBusy = false; done(); waiting.shift()?.(); });
+  };
+  const rubbed = () => { const d = rubCtx.getImageData(0, 0, CW, CH).data; let n = 0; for (let i = 3; i < d.length; i += 64) if (d[i] > 60) n++; return n / (d.length / 64); };
   const station: Station = {
     name: kind, width: 1.25,
     eye: new THREE.Vector3(-0.08, 0.66, 0.66).applyEuler(G.rotation).add(G.position), look: new THREE.Vector3(-0.08, 0, 0.08).applyEuler(G.rotation).add(G.position),
@@ -347,7 +450,7 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
         }
         if (tool.held && tool.last && tool.on) {
           const at = tool.on === onSlab ? sp : p, base = tool.on === onSlab ? S : P, top = tool.on === onSlab ? 0.007 : thick;
-          if (type === "up") { tool.held = false; tool.last = null; hiss("roll", 0); q.inked = cover(inkCtx); q.slab = cover(slabCtx); refresh(); return; }
+          if (type === "up") { tool.held = false; tool.last = null; hiss("roll", 0); q.inked = cover(onPlateInk); q.slab = cover(onSlab); refresh(); return; }
           const d = at.distanceTo(tool.last);
           if (d > 0.004) {
             roll(tool.on, tool.last, at);
@@ -359,7 +462,7 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
         }
       } else if (q.step === "rub") {
         if (type === "down") { tool.last = p.clone(); return true; }
-        if (type === "up") { tool.last = null; hiss("roll", 0); q.rubbed = cover(rubCtx); refresh(); return; }
+        if (type === "up") { tool.last = null; hiss("roll", 0); q.rubbed = rubbed(); refresh(); return; }
         if (tool.last) { stroke(rubCtx, tool.last, p, 0.085, "#000", 0.6); hiss("roll", 0.03, 900, 0.7); tool.last.copy(p); baren.position.set(P.x + p.x, thick + 0.012, P.z + p.z); }
       }
       game.wake();
@@ -372,7 +475,7 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
         game.tween(0.9, (k) => {
           const e = ease(Math.min(1, k * 2) ) , back = k > 0.5 ? ease((k - 0.5) * 2) : 0;
           cloth.position.set(P.x + (-0.5 + (k < 0.5 ? e : 1 - back)) * (pw + 0.1), thick + 0.012, P.z + (k < 0.5 ? -0.25 : 0.25) * ph);
-        }, () => { cloth.visible = false; thin(onPlateInk, 0); for (const o of laid.splice(0)) o.mesh.removeFromParent(); q.inked = 0; q.dirty = false; tool.colour = null; tool.load = 0; rollerRGB.fill(0.03); rollerMat.color.set("#1b1c1e"); tool.to.copy(rest); refresh(); });
+        }, () => { cloth.visible = false; thin(onPlateInk, 0); for (const o of laid.splice(0)) o.mesh.removeFromParent(); q.inked = 0; q.dirty = false; tool.colour = null; cleanRoller(); tool.to.copy(rest); refresh(); });
       }
       if (id === "slab") { thin(onSlab, 0); q.slab = 0; sfx.cloth(); refresh(); }
       if (id === "mist" && q.sheet && q.damp === 0) { // a fine spray, then a moment for it to sink in
@@ -394,7 +497,7 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
       if (id === "take" && q.sheet) { q.carrying = true; sfx.paper(); game.carry(q.sheet); game.setHud({ objective: "Lay the print on the drying rack" }); game.stepBack(); }
     },
   };
-  jars.forEach((jar, i) => game.add({ obj: jar, reach: 2.2, label: () => (here() && q.step === "ink" ? "Put some of this ink on the slab" : null), use: () => { dab(colours[i]); sfx.plop(); q.slab = cover(slabCtx); tool.colour = colours[i]; refresh(); } }));
+  jars.forEach((jar, i) => game.add({ obj: jar, reach: 2.2, label: () => (here() && q.step === "ink" ? "Put some of this ink on the slab" : null), use: () => dab(colours[i], jar, () => { sfx.plop(); q.slab = cover(onSlab); tool.colour = colours[i]; refresh(); }) }));
   game.ticks.push((dt) => { if (br.g.position.distanceTo(tool.to) < 0.0005) return false; br.g.position.lerp(tool.to, 1 - Math.pow(0.0002, dt)); return true; });
   const aim = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, at.d), new THREE.MeshBasicMaterial());
   aim.visible = false; aim.position.set(-0.1, 0.03, 0);

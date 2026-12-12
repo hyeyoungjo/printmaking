@@ -39,7 +39,7 @@ await tear();
 await at(5.3, 3.5, Math.PI, -0.5); await wait(600); await shot('plexi-table');
 await act('by the plexiglass plate'); await wait(1300); await shot('plexi-start'); console.log(await hud());
 let d = await dims('plexi');
-await nth('on the slab', 6); await nth('on the slab', 6); await nth('on the slab', 1); await wait(400); await shot('dabs'); await rollOut('plexi', 1); await shot('rolling-out'); await rollOut('plexi', 3); await shot('rolled-out'); console.log(await hud());
+await nth('on the slab', 6); await nth('on the slab', 6); await nth('on the slab', 1); await wait(4200); await shot('dabs'); await rollOut('plexi', 1); await shot('rolling-out'); await rollOut('plexi', 3); await shot('rolled-out'); console.log(await hud());
 await sweep('plexi', 4, d.pw, d.ph * 0.8); await rollOut('plexi', 1); await sweep('plexi', 4, d.pw, d.ph * 0.8); await shot('plexi-rolled'); console.log(await hud());
 await act('Lay the fern'); await act('Lay the ginkgo'); await act('Lay the lace'); await wait(500); await shot('plexi-things');
 await action('mist'); await wait(900); await shot('misting'); await wait(700); await action('blot'); await wait(1400); console.log(await hud());
