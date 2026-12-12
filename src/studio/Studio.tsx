@@ -5,9 +5,14 @@ import { startStudio } from "./main";
 import { startRoom } from "./room/start";
 import "./studio.css";
 
-const PROCESSES: [string, "cyano" | "silk", string[]][] = [
+const ROOM = import.meta.env.DEV && location.search.includes("room");
+const PROCESSES: [string, string, string[]][] = [
   ["Cyanotype", "cyano", ["Coat the paper", "Dry it in the dark", "Expose under the film", "Wash", "Dry flat on the rack"]],
   ["Screen print", "silk", ["Coat the screen", "Dry it in the dark", "Expose over the film", "Wash out", "Pull a print", "Rack"]],
+  ...(ROOM ? [
+    ["Monotype on plexiglass", "plexi", ["Tear paper", "Roll ink on the plate", "Lay things in the ink", "Through the press", "Rack"]],
+    ["Monotype on a gel plate", "gel", ["Tear paper", "Roll paint on the plate", "Lay things in the paint", "Rub the paper down", "Peel", "Rack"]],
+  ] as [string, string, string[]][] : []),
 ];
 
 /** The studio in first person. Loaded only when someone walks in. */
@@ -88,7 +93,7 @@ export default function Studio({ projectId }: { projectId?: string }) {
               {PROCESSES.map(([name, key, list]) => (
                 <section key={key}>
                   <h3>{name}</h3>
-                  <ol>{list.map((s, i) => <li key={s} className={hud.progress[key] > i + 1 ? "done" : hud.progress[key] === i + 1 ? "now" : ""}>{s}</li>)}</ol>
+                  <ol>{list.map((s, i) => <li key={s} className={((hud.progress as Record<string, number>)[key] ?? 0) > i + 1 ? "done" : (hud.progress as Record<string, number>)[key] === i + 1 ? "now" : ""}>{s}</li>)}</ol>
                 </section>
               ))}
             </div>
