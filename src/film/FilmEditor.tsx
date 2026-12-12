@@ -21,7 +21,7 @@ import {
 import { layerCanvases, loadImage, trimmed } from "./processing";
 import { EMPTY_TILE } from "../art/patterns";
 import { OpenDialog } from "../projects/Recent";
-import { toFile, urlFor, type Project } from "../projects/store";
+import { saveProject, toFile, urlFor, type Project } from "../projects/store";
 import { ACCEPT, heicToJpg, isHeic, isVideo } from "../add/heic";
 import FramePicker from "../add/FramePicker";
 import { useAutosave } from "../projects/useAutosave";
@@ -261,6 +261,16 @@ export default function FilmEditor({ project }: { project?: Project }) {
     (isGray(l) ? { ...l, look: { ...l.look, tones: { ...l.look.tones, tone: "halftone" } } } : l)));
   const allNegative = (negative: boolean) => setLayers((ls) => ls.map((l) => (l.art ? l : { ...l, negative })));
 
+  // The studio prints the film as it is on the workbench now, so it is saved before walking over.
+  const toStudio = async () => {
+    if (empty) { location.hash = "#/studio"; return; }
+    try {
+      await saveProject({ id, name, settings: s, sheet, updated: Date.now(), thumb: snapshot() });
+      location.hash = `#/studio/${id}`;
+    } catch {
+      setToast("Couldn't save the project for the studio. Try again.");
+    }
+  };
   const saveFile = async () => {
     try {
       download(await toFile({ id, name, settings: s, sheet, updated: Date.now(), thumb: snapshot() }), name, "printmaking");
@@ -291,7 +301,7 @@ export default function FilmEditor({ project }: { project?: Project }) {
             <a className="btn small" href="#/film">New</a>
             <button className="btn small" onClick={() => setOpening(true)}>Open</button>
             <button className="btn small" disabled={empty} onClick={saveFile} title="A file to open and edit again, here or on another computer">Save project</button>
-            <a className="btn small" href={project ? `#/studio/${id}` : "#/studio"} title="Print it by hand in the studio">Studio</a>
+            <button className="btn small" title="Print it by hand in the studio" onClick={toStudio}>Studio</button>
             <a className="btn small in-menu" href={KOFI} target="_blank" rel="noopener noreferrer">Buy me a coffee</a>
             <a className="btn small in-menu" href="https://hyeyoungjo.com" target="_blank" rel="noopener noreferrer">Developed by Hye-Young</a>
           </span>

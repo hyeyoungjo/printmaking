@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { hiss, sfx } from "./audio";
 import { inkOnClear, type Films } from "./film";
 import type { Game, Station } from "./game";
-import type { Pocket } from "./main";
+import type { Pocket, Rack } from "./main";
 import { Print, Screen } from "./screen";
 import { ROOM, TABLE_H, box, cyl, std } from "./world";
 
@@ -21,9 +21,9 @@ function flat(parent: THREE.Object3D, x: number, y: number, z: number, yaw = 0) 
   return lie;
 }
 
-export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, pocket: Pocket) {
+export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, pocket: Pocket, rack: Rack) {
   const { scene, mats } = game.world, r = game.renderer, { W, H } = Screen;
-  const filmTex = new THREE.CanvasTexture(films.positive);
+  const filmTex = new THREE.CanvasTexture(films.film);
   const screen = new Screen(r, films.aspect, mats.steel);
   const q = { where: "stand" as "stand" | "hand" | "drawer" | "unit" | "sink" | "press" };
   const goal = (objective: string, step: number) => game.setHud({ objective, progress: { ...game.hud.progress, silk: step } });
@@ -123,7 +123,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
             game.later(60, "An hour later", (k) => { screen.settle(k - was, 1.1); was = k; }, () => slide(true, () => {
               screen.settle(1, 1);
               screen.stage = "dry";
-              carry(() => slide(false, () => { busy = false; goal("Expose the screen on the light table, over your positive film", 3); }));
+              carry(() => slide(false, () => { busy = false; goal("Expose the screen on the light table, over your film", 3); }));
             }));
           });
         }));
@@ -163,14 +163,14 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
     lamp.position.set(at.x, at.y + 0.2, at.z);
     scene.add(lamp);
     const filmSpot = flat(unit, 0, 0.1235, 0), screenSpot = flat(unit, 0, 0.127, 0);
-    const film = new THREE.Mesh(new THREE.PlaneGeometry(W * screen.filmRect.z, H * screen.filmRect.w), std(new THREE.CanvasTexture(inkOnClear(films.positive)), 0.12, 0, { transparent: true, side: THREE.DoubleSide }));
+    const film = new THREE.Mesh(new THREE.PlaneGeometry(W * screen.filmRect.z, H * screen.filmRect.w), std(new THREE.CanvasTexture(inkOnClear(films.film)), 0.12, 0, { transparent: true, side: THREE.DoubleSide }));
     (film.material as THREE.MeshStandardMaterial).map!.colorSpace = THREE.SRGBColorSpace;
     film.visible = false;
     filmSpot.add(film);
     const u = { film: false, closed: false, on: false, minutes: 0, acc: 0, moving: false };
     const light: Station = {
       name: "light table", width: 0.72, eye: v3(at.x, 1.52, at.z + 0.62), look: v3(at.x, TABLE_H + 0.1, at.z - 0.03),
-      hint: () => (q.where !== "unit" ? "The exposure unit: ultraviolet tubes under glass." : u.minutes === 0 && !u.film ? "Lay your positive film on the glass."
+      hint: () => (q.where !== "unit" ? "The exposure unit: ultraviolet tubes under glass." : u.minutes === 0 && !u.film ? "Lay your film on the glass. For a screen print it should be a positive: black where the ink will go."
         : u.minutes === 0 && !u.closed ? "Close the lid: its weight presses mesh and film together." : !u.on && u.minutes === 0 ? "Switch on the light."
         : u.on ? "About 5 minutes hardens the emulsion wherever the film is clear. Too short and the stencil washes away; too long and fine dots fill in." : u.closed ? "Open the lid." : "Take the screen to the sink."),
       enter: () => {
@@ -181,7 +181,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
     game.stand(body, light, () => need(inHand("dry") ? "Put the screen on the light table" : q.where === "unit" ? "Go to the light table" : null));
     const step = () => {
       if (game.station !== light || q.where !== "unit" || u.moving) return null;
-      if (u.minutes === 0 && !u.film) return pocket.pos ? "Lay the film on the glass" : "You need your film: print it at the desk";
+      if (u.minutes === 0 && !u.film) return pocket.film ? "Lay the film on the glass" : "You need your film: print it at the desk";
       if (u.minutes === 0 && !u.closed) return "Close the lid";
       if (u.closed && !u.on && u.minutes > 0) return "Open the lid";
       if (!u.closed && u.minutes > 0) return "Take the screen";
@@ -192,7 +192,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
       use: () => {
         const what = step();
         if (what === "Lay the film on the glass") {
-          u.film = true; pocket.pos = false; pocket.show();
+          u.film = true; pocket.film = false; pocket.show();
           film.visible = true;
           sfx.paper();
           // the film goes under the mesh: lift the screen, slide it in, set the screen down on it
@@ -202,7 +202,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
           u.moving = true;
           game.tween(0.55, (k) => { hinge.rotation.x = -1.3 * (shut ? 1 - k : k); }, () => {
             u.closed = shut; u.moving = false; sfx.set();
-            if (!shut && u.film) { u.film = false; film.visible = false; pocket.pos = true; pocket.show(); }
+            if (!shut && u.film) { u.film = false; film.visible = false; pocket.film = true; pocket.show(); }
             game.refreshHint();
           });
         } else if (what === "Take the screen") {
@@ -322,7 +322,6 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
   }
 
   /* ---------- the press: clamps, ink, squeegee ---------- */
-  const rackAt = v3(3.14, 0, 1.08);
   {
     const at = v3(1.56, TABLE_H, 0.7), meshY = TABLE_H + 0.014, centerZ = at.z + H / 2 + 0.04;
     const bar = box(0.5, 0.05, 0.06, mats.woodDark, at.x, TABLE_H + 0.025, at.z - 0.03);
@@ -444,7 +443,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
         sfx.paper();
         game.carry(print.mesh);
         game.stepBack();
-        goal("Slide the print into the drying rack", 6);
+        goal("Lay the print on the drying rack", 6);
       },
     };
     game.add(take);
@@ -458,28 +457,15 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
       return true;
     });
 
-    /* ---------- the rack ---------- */
-    const rack = new THREE.Group(), rw = 0.42, rd = 0.5;
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) rack.add(cyl(0.012, 1.3, mats.steel, sx * rw / 2, 0.65, sz * rd / 2));
-    for (let i = 0; i < 7; i++) {
-      for (const sz of [-1, 1]) rack.add(box(rw, 0.008, 0.008, mats.steel, 0, 0.22 + i * 0.16, sz * rd / 2, false));
-      for (let k = 0; k < 6; k++) rack.add(box(0.004, 0.004, rd, mats.steel, -rw / 2 + 0.035 + k * 0.07, 0.22 + i * 0.16, 0, false));
-    }
-    rack.add(box(rw, 1.3, rd, ghost(), 0, 0.65, 0, false));
-    rack.position.copy(rackAt);
-    scene.add(rack);
-    game.world.solids.push({ x0: rackAt.x - rw / 2, z0: rackAt.z - rd / 2, x1: rackAt.x + rw / 2, z1: rackAt.z + rd / 2 });
-    let racked = 0;
     const kept: Print[] = [];
     game.add({
-      obj: rack, reach: 2.5,
-      label: () => (p.busy && print.mesh.parent === game.hand ? "Slide the print into the rack" : null),
+      obj: rack.obj, reach: 2.6,
+      label: () => (p.busy && print.mesh.parent === game.hand ? "Lay the print on the drying rack" : null),
       use: () => {
-        const done = print, slot = 5 - (racked++ % 6);
+        const done = print;
         kept.push(done);
-        if (kept.length > 6) { const old = kept.shift()!; old.mesh.removeFromParent(); old.dispose(); }
-        const shelf = flat(rack, 0, 0.226 + slot * 0.16, 0, -Math.PI / 2);
-        game.give(done.mesh, shelf, v3(0, 0, 0), FLAT, 1, 0.6, () => {
+        if (kept.length > 5) { const old = kept.shift()!; old.mesh.removeFromParent(); old.dispose(); }
+        game.give(done.mesh, rack.shelf(), v3(0, 0, 0), FLAT, 1, 0.6, () => {
           sfx.paper();
           game.setHud({ finished: done.picture() });
           done.field.freeze();

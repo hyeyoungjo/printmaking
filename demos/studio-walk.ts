@@ -54,8 +54,8 @@ await wait(4000); await shot('washed'); console.log(await hud(), await p.evaluat
 await action('lift'); await wait(1200); await shot('lifted');
 await act('peroxide'); await wait(1500); await shot('peroxide'); await wait(2200); await shot('deepened');
 await p.evaluate(`window.__studio.stepBack()`); await wait(1200);
-await p.evaluate(`(() => { const g = window.__studio; g.pos.set(1.6, 0, 1.4); g.yaw = Math.PI; g.pitch = 0.1; g.wake(1); })()`); await wait(500);
-await act('Hang it'); await wait(2500); await shot('hung'); await wait(8500); await shot('finished'); console.log(await hud());
+await p.evaluate(`(() => { const g = window.__studio; g.pos.set(2.3, 0, 2.05); g.yaw = -Math.PI / 2; g.pitch = -0.35; g.wake(1); })()`); await wait(500);
+await act('drying rack'); await wait(2500); await shot('hung'); await wait(8500); await shot('finished'); console.log(await hud());
 const pic = await p.evaluate(`window.__studio.hud.finished`);
 if (pic) (await import('node:fs')).writeFileSync(O + 'print.jpg', Buffer.from(String(pic).split(',')[1], 'base64'));
 console.log(await p.evaluate(`JSON.stringify({ calls: window.__studio.renderer.info.render.calls, tris: window.__studio.renderer.info.render.triangles, tex: window.__studio.renderer.info.memory.textures, geo: window.__studio.renderer.info.memory.geometries })`));

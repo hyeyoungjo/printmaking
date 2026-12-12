@@ -5,7 +5,7 @@ import { startStudio } from "./main";
 import "./studio.css";
 
 const PROCESSES: [string, "cyano" | "silk", string[]][] = [
-  ["Cyanotype", "cyano", ["Coat the paper", "Dry it in the dark", "Expose under the film", "Wash", "Hang to dry"]],
+  ["Cyanotype", "cyano", ["Coat the paper", "Dry it in the dark", "Expose under the film", "Wash", "Dry flat on the rack"]],
   ["Screen print", "silk", ["Coat the screen", "Dry it in the dark", "Expose over the film", "Wash out", "Pull a print", "Rack"]],
 ];
 

@@ -254,13 +254,6 @@ export function buildWorld(renderer: THREE.WebGLRenderer): World {
   hang("print-screen.jpg", -0.62, 1.68, z1 - 0.012, 0.36, 0.45, Math.PI);
   const shelf = box(1.1, 0.03, 0.2, mats.wood, -2.15, 1.55, z0 + 0.12, false);
   add(shelf);
-  for (const [i, col] of ["#d8432b", "#f2b51d", "#2459b8", "#1f8a4c", "#1a1a1a"].entries()) {
-    add(cyl(0.05, 0.11, mats.steel, 2.75 + (i % 3) * 0.14, 1.32 + Math.floor(i / 3) * 0.3 + 0.055, z1 - 0.14));
-    add(cyl(0.051, 0.05, std(col, 0.6), 2.75 + (i % 3) * 0.14, 1.32 + Math.floor(i / 3) * 0.3 + 0.055, z1 - 0.14));
-  }
-  add(box(0.6, 0.025, 0.2, mats.wood, 2.9, 1.3, z1 - 0.12, false));
-  add(box(0.6, 0.025, 0.2, mats.wood, 2.9, 1.6, z1 - 0.12, false));
-
   const relight = () => { renderer.shadowMap.needsUpdate = true; };
   return { scene, solids, mats, sun, blind: blindTop, clock: { minute, hour }, apron, table, relight };
 }

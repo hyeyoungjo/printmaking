@@ -8,8 +8,7 @@ export interface Films {
   id?: string; // when it is a project saved in this browser
   name: string;
   aspect: number; // width / height
-  negative: HTMLCanvasElement; // for cyanotype
-  positive: HTMLCanvasElement; // for screen print: black and clear only
+  film: HTMLCanvasElement; // exactly what the editor would export: negative or positive is the designer's choice
 }
 
 async function find(id?: string): Promise<Project & { saved?: boolean }> {
@@ -30,15 +29,10 @@ export async function loadFilms(id?: string): Promise<Films> {
   const [sheetW, sheetH] = paperPt(p.settings.paper, p.sheet.orientation);
   const background = p.settings.background === "white" ? "#fff" : "#000";
   const extras = { mirror: false, strip: false, marks: false };
-  // Photos are turned to what each process needs; patterns and drawings stay as they were designed.
-  const as = (negative: boolean): PhotoLayer[] => p.sheet.layers.map((l) => (l.art ? l : {
-    ...l, negative,
-    look: { ...l.look, saturation: 0, tones: negative ? { ...l.look.tones, tone: "continuous" } : coarse(l.look.tones) },
-  }));
-  // A screen can't hold gray, and this one's mesh is coarse: big dots, as on a poster.
-  const coarse = (t: PhotoLayer["look"]["tones"]): PhotoLayer["look"]["tones"] => (t.tone === "threshold" ? t : { ...t, tone: "halftone", halftone: { ...t.halftone, lpi: Math.min(t.halftone.lpi, 13) } });
-  const draw = (layers: PhotoLayer[]) => renderSheet({ layers, background, sheetW, sheetH, extras }, 96);
-  return { id: p.saved ? p.id : undefined, name: p.name, aspect: sheetW / sheetH, negative: await draw(as(true)), positive: await draw(as(false)) };
+  // The mesh map can't hold dots finer than about 20 to the inch, so finer halftones are drawn at 20.
+  const layers: PhotoLayer[] = p.sheet.layers.map((l) => (l.look.tones.tone === "halftone" && l.look.tones.halftone.lpi > 20
+    ? { ...l, look: { ...l.look, tones: { ...l.look.tones, halftone: { ...l.look.tones.halftone, lpi: 20 } } } } : l));
+  return { id: p.saved ? p.id : undefined, name: p.name, aspect: sheetW / sheetH, film: await renderSheet({ layers, background, sheetW, sheetH, extras }, 96) };
 }
 
 /** The film as a see-through sheet: ink where the picture is dark, nothing where it is clear. */

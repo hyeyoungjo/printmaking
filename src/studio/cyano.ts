@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { hiss, sfx } from "./audio";
 import { inkOnClear, type Films } from "./film";
 import type { Game, Station } from "./game";
-import type { Pocket } from "./main";
+import type { Pocket, Rack } from "./main";
 import { Sheet } from "./sheet";
 import { Field, NOISE, SHEET_GLSL, canFloat, wavePass } from "./sim";
 import { FONT, label } from "./textures";
@@ -22,9 +22,9 @@ function spot(parent: THREE.Object3D, x: number, y: number, z: number, yaw = 0) 
   return flat;
 }
 
-export function setupCyanotype(game: Game, films: Films, worn: () => boolean, pocket: Pocket) {
+export function setupCyanotype(game: Game, films: Films, worn: () => boolean, pocket: Pocket, rack: Rack) {
   const { scene, mats } = game.world, r = game.renderer;
-  const filmTex = new THREE.CanvasTexture(films.negative);
+  const filmTex = new THREE.CanvasTexture(films.film);
   const q = {
     where: "table" as "table" | "hand" | "drawer" | "frame" | "tray" | "held" | "line",
     sheet: null as unknown as Sheet,
@@ -39,7 +39,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
     const x = ROOM.x0, top = 0.76;
     const laptop = new THREE.Group();
     laptop.add(box(0.24, 0.014, 0.33, mats.steel, 0, 0.007, 0));
-    const screenTex = new THREE.CanvasTexture(films.negative);
+    const screenTex = new THREE.CanvasTexture(films.film);
     screenTex.colorSpace = THREE.SRGBColorSpace;
     const lid = new THREE.Group(), sh = 0.22, sw = sh * Math.min(1.45, Math.max(0.7, films.aspect));
     lid.add(box(0.008, 0.23, 0.33, mats.steel, 0, 0.115, 0));
@@ -80,7 +80,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
         } else if (state === "ready") {
           state = "taken";
           sfx.paper();
-          game.give(sheetFilm, game.hand, v3(0.05, -0.5, -0.3), new THREE.Euler(-1.2, 0, 0), 0.5, 0.45, () => { sheetFilm.visible = false; pocket.neg = pocket.pos = true; items(); goal("In the dark corner: coat paper for a cyanotype, or a screen for a screen print", 1); });
+          game.give(sheetFilm, game.hand, v3(0.05, -0.5, -0.3), new THREE.Euler(-1.2, 0, 0), 0.5, 0.45, () => { sheetFilm.visible = false; pocket.film = true; items(); goal("In the dark corner: coat paper for a cyanotype, or a screen for a screen print", 1); });
         }
       },
     });
@@ -382,7 +382,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
     game.stand(base, frame, () => need(q.where === "hand" && q.sheet.stage === "dry" ? "Put the paper in the contact frame" : q.where === "frame" ? "Go to the contact frame" : null));
     const stepLabel = () => {
       if (game.station !== frame || q.where !== "frame" || f.moving) return null;
-      if (f.minutes === 0 && !f.film) return pocket.neg ? "Lay the film on the paper" : "You need your film: print it at the desk";
+      if (f.minutes === 0 && !f.film) return pocket.film ? "Lay the film on the paper" : "You need your film: print it at the desk";
       if (!f.closed && f.minutes === 0) return "Close the glass";
       if (f.closed && f.blind < 0.5 && f.minutes > 0) return "Open the frame";
       if (!f.closed && f.minutes > 0) return "Take the print";
@@ -393,7 +393,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
       use: () => {
         const what = stepLabel();
         if (what === "Lay the film on the paper") {
-          f.film = true; pocket.neg = false; items();
+          f.film = true; pocket.film = false; items();
           film.visible = true;
           film.position.set(0, -0.5, 0.3);
           sfx.paper();
@@ -403,7 +403,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
           f.moving = true;
           game.tween(0.5, (k) => { hinge.rotation.x = -1.25 * (shut ? 1 - k : k); }, () => {
             f.closed = shut; f.moving = false; sfx.glass(); blindAction();
-            if (!shut && f.film) { f.film = false; film.visible = false; pocket.neg = true; items(); }
+            if (!shut && f.film) { f.film = false; film.visible = false; pocket.film = true; items(); }
             game.refreshHint();
           });
         } else if (what === "Take the print") {
@@ -558,7 +558,7 @@ void main() {
     const acts = () => game.setHud({ actions: game.station === sink && q.where === "tray" ? [{ id: "lift", label: "Lift the print out" }] : [] });
     const sink: Station = {
       name: "sink", width: 1.2, eye: v3(cx + 0.3, 1.42, cz + 0.62), look: v3(cx + 0.3, bottomY, cz - 0.0),
-      hint: () => (q.where === "held" ? "Step back to carry it to the line. Or dip it in the peroxide first: the blue deepens at once."
+      hint: () => (q.where === "held" ? "Step back to carry it to the drying rack. Or dip it in the peroxide first: the blue deepens at once."
         : q.where !== "tray" ? "The wash tray." : !s.tap && s.stain > 0.08 ? "Turn the water on."
         : s.stain > 0.08 ? "Move the water over the print. The yellow is what the light didn't use: wash until none runs off." : "The water runs clear. Lift the print out: washing longer only fades it."),
       enter: () => {
@@ -579,7 +579,7 @@ void main() {
       leave: () => {
         s.stirring = false;
         hiss("slosh", 0);
-        if (q.where === "held") { q.where = "hand"; game.carry(q.sheet.mesh); goal("Hang it on the line to dry", 5); }
+        if (q.where === "held") { q.where = "hand"; game.carry(q.sheet.mesh); goal("Lay it flat on the drying rack", 5); }
       },
       pointer: (type, ray) => {
         if (q.where !== "tray" || !ray.intersectPlane(plane, hitAt)) return false;
@@ -671,44 +671,30 @@ void main() {
     });
   }
 
-  /* ---------- the line: clips, drips, and the next morning ---------- */
+  /* ---------- the rack: flat, so nothing runs, until the next morning ---------- */
   {
-    const z = ROOM.z1 - 0.16, y = 1.86, x0 = 0.3, x1 = ROOM.x1 - 0.15;
-    const cord = cyl(0.003, x1 - x0, mats.white, (x0 + x1) / 2, y, z);
-    cord.rotation.z = Math.PI / 2;
-    scene.add(cord);
-    for (const x of [x0, x1]) scene.add(box(0.03, 0.03, 0.14, mats.woodDark, x, y, z + 0.08, false));
-    const reachBox = box(x1 - x0, 0.9, 0.12, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }), (x0 + x1) / 2, y - 0.3, z, false);
-    scene.add(reachBox);
     let busy = false;
     game.add({
-      obj: reachBox, reach: 2.6,
-      label: () => (busy ? null : q.where === "hand" && q.sheet.stage === "washed" ? "Hang it up to dry" : null),
+      obj: rack.obj, reach: 2.6,
+      label: () => (busy ? null : q.where === "hand" && q.sheet.stage === "washed" ? "Lay it on the drying rack" : null),
       use: () => {
         busy = true;
-        const sheet = q.sheet, slot = q.hung.length % 5, x = x0 + 0.4 + slot * 0.52;
+        const sheet = q.sheet;
         q.hung.push(sheet);
         if (q.hung.length > 5) { const old = q.hung.shift()!; old.mesh.removeFromParent(); old.dispose(); }
         q.where = "line";
-        game.give(sheet.mesh, scene, v3(x, y - sheet.h / 2 - 0.012, z), new THREE.Euler(0, Math.PI, 0), 1, 0.6, () => {
-          for (const sx of [-1, 1]) { const c = box(0.012, 0.05, 0.016, mats.wood, sx * sheet.w * 0.3, sheet.h / 2 + 0.008, 0, false); sheet.mesh.add(c); }
-          sfx.clip();
-          for (let i = 0; i < 7; i++) game.wait(0.25 + i * 0.3 + Math.random() * 0.2, () => {
-            sfx.drip();
-            const d = new THREE.Mesh(new THREE.SphereGeometry(0.004, 6, 4), std("#dcecf2", 0.1, 0, { transparent: true, opacity: 0.8 }));
-            const fromY = y - sheet.h - 0.014, dx = x + (Math.random() - 0.5) * sheet.w * 0.9;
-            scene.add(d);
-            game.tween(0.55, (k) => d.position.set(dx, fromY - (fromY - 0.01) * k * k, z), () => { d.removeFromParent(); d.geometry.dispose(); });
-          });
-          game.wait(2.4, () => {
+        game.give(sheet.mesh, rack.shelf(), v3(0, 0, 0), FLAT, 1, 0.6, () => {
+          sfx.paper();
+          for (let i = 0; i < 4; i++) game.wait(0.3 + i * 0.4, () => sfx.drip());
+          game.wait(1.8, () => {
             let was = 0;
             const ox0 = sheet.look.ox.value;
             game.later(840, "The next morning", (k) => { sheet.settle(k - was, 1.1, 0); was = k; sheet.look.ox.value = ox0 + (1 - ox0) * k; }, () => {
               sheet.settle(1, 1, 0);
               sheet.stage = "done";
-              sheet.field.freeze();
               sfx.ding();
               game.setHud({ finished: sheet.picture() });
+              sheet.field.freeze();
               newSheet();
               busy = false;
               goal("Make another: fresh paper is on the coating table", 6);
@@ -723,7 +709,7 @@ void main() {
 /** The printed transparency: black ink on clear plastic, with a faint sheen. */
 function filmSheet(films: Films, long: number) {
   const w = films.aspect >= 1 ? long : long * films.aspect, h = films.aspect >= 1 ? long / films.aspect : long;
-  const tex = new THREE.CanvasTexture(inkOnClear(films.negative));
+  const tex = new THREE.CanvasTexture(inkOnClear(films.film));
   tex.colorSpace = THREE.SRGBColorSpace;
   const g = new THREE.Mesh(new THREE.PlaneGeometry(w, h), std(tex, 0.12, 0, { transparent: true, side: THREE.DoubleSide }));
   const sheen = new THREE.Mesh(new THREE.PlaneGeometry(w, h), std("#ffffff", 0.05, 0, { transparent: true, opacity: 0.07, side: THREE.DoubleSide }));

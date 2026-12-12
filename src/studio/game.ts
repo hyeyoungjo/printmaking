@@ -114,6 +114,8 @@ export class Game {
     this.hud.touch = this.noLock;
     this.world.relight();
 
+    this.marks.className = "st-marks";
+    canvas.parentElement!.appendChild(this.marks);
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(canvas.parentElement!);
     this.resize();
@@ -139,6 +141,7 @@ export class Game {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
     this.observer.disconnect();
+    this.marks.remove();
     this.off.forEach((f) => f());
     if (document.pointerLockElement === this.canvas) document.exitPointerLock();
     this.scene.traverse((o) => {
@@ -185,8 +188,9 @@ export class Game {
     for (const f of this.ticks) if (f(dt)) active = true;
     if (!active) { this.slow = this.fast = 0; return; }
     for (const h of this.hand.children) if (h.userData.hand) h.visible = this.hud.mode === "walk" && this.hand.children.some((c) => !c.userData.hand && c.visible && Math.sign(c.position.x) === h.userData.hand);
-    this.place();
+    this.pose();
     this.renderer.render(this.scene, this.camera);
+    this.overlay();
     this.stats.frames++;
     if (gap < 200) this.adapt(gap);
   };
@@ -203,7 +207,7 @@ export class Game {
 
   /* ---------- walking ---------- */
 
-  private place() {
+  private pose() {
     if (this.hud.mode === "walk") {
       this.camera.position.set(this.pos.x, EYE + Math.sin(this.bob * 2) * 0.014, this.pos.z);
       this.camera.rotation.set(this.pitch, this.yaw, 0);
@@ -255,6 +259,33 @@ export class Game {
     this.add({ obj, label: () => (this.station === s ? null : label()), use: () => this.enter(s), reach: 2.6 });
   }
 
+  /** A name that floats over a part of the room, so a look around says what is where. */
+  place(name: string, x: number, y: number, z: number) { this.places.push({ name, at: new THREE.Vector3(x, y, z) }); }
+  private places: { name: string; at: THREE.Vector3 }[] = [];
+  private near: { hot: Hot; x: number; y: number }[] = []; // what can be used from here, and where it is on the screen
+  private scanned = 0;
+  private marks = document.createElement("div");
+  private aimAt: THREE.Vector2 | null = null;
+
+  /** Everything usable within reach, as points on the screen. */
+  private scan(force = false) {
+    const now = performance.now();
+    if (!force && now - this.scanned < 110) return;
+    this.scanned = now;
+    this.near.length = 0;
+    const box = new THREE.Box3(), c = new THREE.Vector3(), w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    this.camera.updateMatrixWorld();
+    for (const hot of this.hots) {
+      if (hot.label() === null) continue;
+      box.setFromObject(hot.obj).getCenter(c);
+      if (c.distanceTo(this.camera.position) > (this.station ? 4 : (hot.reach ?? 2.1) + 0.5)) continue;
+      c.project(this.camera);
+      if (c.z > 1 || Math.abs(c.x) > 1 || Math.abs(c.y) > 1) continue;
+      this.near.push({ hot, x: (c.x + 1) / 2 * w, y: (1 - c.y) / 2 * h });
+    }
+  }
+
+  /** What a click would use: the thing under the aim, or else the nearest usable thing around it. */
   private hit(ndc: THREE.Vector2 | null) {
     this.ray.setFromCamera(ndc ?? new THREE.Vector2(0, 0), this.camera);
     let best: Hot | null = null, bestD = Infinity;
@@ -263,11 +294,40 @@ export class Game {
       const hitAt = this.ray.intersectObject(h.obj, true)[0];
       if (hitAt && hitAt.distance < (this.station ? 4 : h.reach ?? 2.1) && hitAt.distance < bestD) { best = h; bestD = hitAt.distance; }
     }
+    if (best) return best;
+    this.scan(true);
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, x = ((ndc?.x ?? 0) + 1) / 2 * w, y = (1 - (ndc?.y ?? 0)) / 2 * h;
+    let reach = Math.min(w, h) * (this.station ? 0.1 : 0.26);
+    for (const n of this.near) { const d = Math.hypot(n.x - x, n.y - y); if (d < reach) { reach = d; best = n.hot; } }
     return best;
   }
   private findAim(ndc: THREE.Vector2 | null = null) {
+    this.aimAt = ndc;
     this.aim = this.hit(ndc);
     this.setHud({ prompt: this.aim?.label() ?? null });
+  }
+  /** Dots on what can be used, names over the parts of the room. Plain elements: moved every frame, never re-rendered. */
+  private overlay() {
+    this.scan();
+    const kids = this.marks.children as HTMLCollectionOf<HTMLElement>;
+    let n = 0;
+    const put = (cls: string, x: number, y: number, text = "") => {
+      const el = kids[n] ?? this.marks.appendChild(document.createElement("span"));
+      if (el.className !== cls) el.className = cls;
+      if (el.textContent !== text) el.textContent = text;
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      el.style.display = "";
+      n++;
+    };
+    for (const m of this.near) put(m.hot === this.aim ? "st-dot on" : "st-dot", m.x, m.y);
+    if (this.hud.mode === "walk") {
+      const w = this.canvas.clientWidth, h = this.canvas.clientHeight, v = new THREE.Vector3();
+      for (const p of this.places) {
+        v.copy(p.at).project(this.camera);
+        if (v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1) put("st-place", (v.x + 1) / 2 * w, (1 - v.y) / 2 * h, p.name);
+      }
+    }
+    for (let i = n; i < kids.length; i++) kids[i].style.display = "none";
   }
   private ndc(e: PointerEvent) {
     const r = this.canvas.getBoundingClientRect();
@@ -444,5 +504,5 @@ export class Game {
     this.hud = { ...this.hud, ...patch };
     this.onHud(this.hud);
   }
-  refreshHint() { if (this.station) this.setHud({ hint: this.station.hint?.() ?? null }); this.findAim(); this.wake(); }
+  refreshHint() { if (this.station) this.setHud({ hint: this.station.hint?.() ?? null }); this.findAim(this.station ? this.aimAt : null); this.wake(); }
 }

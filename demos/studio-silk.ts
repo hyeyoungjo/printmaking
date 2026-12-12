@@ -46,8 +46,8 @@ const px = 1.56, cz2 = 0.95, my = 0.914;
 await drag(line([px, my, cz2 - 0.205], [px, my, cz2 + 0.2], 30), 36); await wait(300); await shot('pulled');
 await act('Lift the screen'); await wait(900); await shot('reveal'); console.log(await hud());
 await act('Take the print'); await wait(1400);
-await p.evaluate(`(() => { const g = window.__studio; g.pos.set(2.5, 0, 1.1); g.yaw = -Math.PI / 2; g.pitch = -0.3; g.wake(1); })()`); await wait(500);
-await act('into the rack'); await wait(1500); await shot('finished'); console.log(await hud());
+await p.evaluate(`(() => { const g = window.__studio; g.pos.set(2.3, 0, 2.05); g.yaw = -Math.PI / 2; g.pitch = -0.35; g.wake(1); })()`); await wait(500);
+await act('drying rack'); await wait(1500); await shot('finished'); console.log(await hud());
 const pic = await p.evaluate(`window.__studio.hud.finished`);
 // a second print: flood the ink back with the screen up, lower, pull
 await p.evaluate(`window.__studio.setHud({ finished: null })`);
