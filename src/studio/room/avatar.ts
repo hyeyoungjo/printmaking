@@ -19,7 +19,7 @@ export async function loadAvatar(): Promise<Avatar | null> {
   const body = whole as THREE.SkinnedMesh;
   const cloth = body.material as THREE.MeshStandardMaterial;
   cloth.metalness = 0; cloth.metalnessMap = null; cloth.roughness = 1; // cloth has no metal in it; what was there glittered
-  if (cloth.map) cloth.map.anisotropy = 8;
+  if (cloth.map) cloth.map = bareFace(cloth.map);
   g.updateMatrixWorld(true);
   const bone = (n: string) => body.skeleton.bones.find((b) => b.name.replace(/^mixamorig:?/, "") === n)!;
 
@@ -72,7 +72,10 @@ export async function loadAvatar(): Promise<Avatar | null> {
     b.quaternion.premultiply(pw).premultiply(r).premultiply(pw.invert());
     b.updateWorldMatrix(false, false);
   };
-  const spine = ["Spine", "Spine1", "Spine2"].map((n) => bone(n)).filter(Boolean).map((b) => ({ b, rest: b.quaternion.clone() }));
+  // How far each joint is taken back toward the pose the body was made in. The chest: so the bib does not crease.
+  // The shoulders and arms: the body was made with its arms held out, and pressing them flat to the sides crushes the shoulders and the ribs.
+  const calm: [string, number][] = [["Spine", 0.65], ["Spine1", 0.65], ["Spine2", 0.65], ["LeftShoulder", 0.6], ["RightShoulder", 0.6], ["LeftArm", 0.34], ["RightArm", 0.34]];
+  const spine = calm.map(([n, k]) => ({ b: bone(n), k })).filter((x) => x.b).map((x) => ({ ...x, rest: x.b.quaternion.clone() }));
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
   let amount = 0, twist = 0, posed = false;
   const update = (dt: number, m: Move) => {
@@ -85,7 +88,7 @@ export async function loadAvatar(): Promise<Avatar | null> {
     if (m.speed > 0.05) walk.setEffectiveTimeScale((back ? -1 : 1) * m.speed / natural);
     mixer.update(dt);
     // The recording sways the chest more than a person in a stiff apron does, and the bib creased with it.
-    for (const x of spine) x.b.quaternion.slerp(x.rest, 0.65);
+    for (const x of spine) x.b.quaternion.slerp(x.rest, x.k);
     for (const x of extra) x.q.copy(x.b.quaternion);
     posed = true;
     group.updateWorldMatrix(true, true);
@@ -138,4 +141,24 @@ function hairOrSkin(body: THREE.SkinnedMesh) {
     const at = (Math.min(n - 1, Math.max(0, Math.floor(uv.getY(i) * n))) * n + Math.min(n - 1, Math.max(0, Math.floor(uv.getX(i) * n)))) * 4;
     return px[at] + px[at + 1] + px[at + 2] < 270 || px[at] - px[at + 2] > 55;
   };
+}
+
+/** The picture the body was made from came with lipstick. Nothing else on it is that red, so those pixels are taken back to the colour of bare lips. */
+function bareFace(map: THREE.Texture) {
+  const img = map.image as HTMLImageElement | ImageBitmap, c = document.createElement("canvas");
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext("2d", { willReadFrequently: true })!;
+  g.drawImage(img as CanvasImageSource, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height), px = d.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const r = px[i], gr = px[i + 1], b = px[i + 2], k = Math.min(1, Math.max(0, (r - gr - 62) / 34)) * (b < 170 ? 0.8 : 0);
+    if (!k) continue;
+    const light = (r + gr + b) / 3 / 150; // keep the shading of the lips
+    px[i] = r + (Math.min(255, 205 * light) - r) * k; px[i + 1] = gr + (Math.min(255, 142 * light) - gr) * k; px[i + 2] = b + (Math.min(255, 128 * light) - b) * k;
+  }
+  g.putImageData(d, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.flipY = map.flipY; t.colorSpace = map.colorSpace; t.wrapS = map.wrapS; t.wrapT = map.wrapT; t.anisotropy = 8;
+  t.channel = map.channel;
+  return t;
 }
