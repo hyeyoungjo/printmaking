@@ -30,7 +30,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
     sheet: null as unknown as Sheet,
     hung: [] as Sheet[],
   };
-  const goal = (objective: string) => game.setHud({ objective });
+  const goal = (objective: string, step: number) => game.setHud({ objective, progress: { ...game.hud.progress, cyano: step } });
   const need = (text: string | null) => (text === null ? null : worn() ? text : "Put on an apron first");
   const items = pocket.show;
 
@@ -80,7 +80,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
         } else if (state === "ready") {
           state = "taken";
           sfx.paper();
-          game.give(sheetFilm, game.hand, v3(0.05, -0.5, -0.3), new THREE.Euler(-1.2, 0, 0), 0.5, 0.45, () => { sheetFilm.visible = false; pocket.neg = pocket.pos = true; items(); goal("In the dark corner: coat paper for a cyanotype, or a screen for a screen print"); });
+          game.give(sheetFilm, game.hand, v3(0.05, -0.5, -0.3), new THREE.Euler(-1.2, 0, 0), 0.5, 0.45, () => { sheetFilm.visible = false; pocket.neg = pocket.pos = true; items(); goal("In the dark corner: coat paper for a cyanotype, or a screen for a screen print", 1); });
         }
       },
     });
@@ -249,7 +249,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
       q.where = "hand";
       game.carry(q.sheet.mesh);
       game.stepBack();
-      goal("Let it dry in the dark: the flat drawers");
+      goal("Let it dry in the dark: the flat drawers", 2);
     },
   };
   game.stand(board, coat, () => need(q.where === "table" ? "Coat the paper" : null));
@@ -297,7 +297,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
               q.sheet.stage = "dry";
               q.where = "hand";
               sfx.paper();
-              game.carry(q.sheet.mesh, () => slide(false, () => { busy = false; goal("Expose it at the window, under your film"); game.refreshHint(); }));
+              game.carry(q.sheet.mesh, () => slide(false, () => { busy = false; goal("Expose it at the window, under your film", 3); game.refreshHint(); }));
             }));
           });
         }));
@@ -396,7 +396,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
           game.carry(q.sheet.mesh);
           game.setHud({ meter: null });
           game.stepBack();
-          goal("Wash it in the sink until no yellow runs off");
+          goal("Wash it in the sink until no yellow runs off", 4);
         }
       },
     });
@@ -560,7 +560,7 @@ void main() {
       leave: () => {
         s.stirring = false;
         hiss("slosh", 0);
-        if (q.where === "held") { q.where = "hand"; game.carry(q.sheet.mesh); goal("Hang it on the line to dry"); }
+        if (q.where === "held") { q.where = "hand"; game.carry(q.sheet.mesh); goal("Hang it on the line to dry", 5); }
       },
       pointer: (type, ray) => {
         if (q.where !== "tray" || !ray.intersectPlane(plane, hitAt)) return false;
@@ -674,7 +674,13 @@ void main() {
         game.give(sheet.mesh, scene, v3(x, y - sheet.h / 2 - 0.012, z), new THREE.Euler(0, Math.PI, 0), 1, 0.6, () => {
           for (const sx of [-1, 1]) { const c = box(0.012, 0.05, 0.016, mats.wood, sx * sheet.w * 0.3, sheet.h / 2 + 0.008, 0, false); sheet.mesh.add(c); }
           sfx.clip();
-          for (let i = 0; i < 7; i++) game.wait(0.25 + i * 0.3 + Math.random() * 0.2, () => sfx.drip());
+          for (let i = 0; i < 7; i++) game.wait(0.25 + i * 0.3 + Math.random() * 0.2, () => {
+            sfx.drip();
+            const d = new THREE.Mesh(new THREE.SphereGeometry(0.004, 6, 4), std("#dcecf2", 0.1, 0, { transparent: true, opacity: 0.8 }));
+            const fromY = y - sheet.h - 0.014, dx = x + (Math.random() - 0.5) * sheet.w * 0.9;
+            scene.add(d);
+            game.tween(0.55, (k) => d.position.set(dx, fromY - (fromY - 0.01) * k * k, z), () => { d.removeFromParent(); d.geometry.dispose(); });
+          });
           game.wait(2.4, () => {
             let was = 0;
             const ox0 = sheet.look.ox.value;
@@ -685,7 +691,7 @@ void main() {
               game.setHud({ finished: sheet.picture() });
               newSheet();
               busy = false;
-              goal("Make another: fresh paper is on the coating table");
+              goal("Make another: fresh paper is on the coating table", 6);
             });
           });
         });

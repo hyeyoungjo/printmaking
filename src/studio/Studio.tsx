@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { isMuted, setMuted, startAudio, stopAudio } from "./audio";
+import { hiss, isMuted, setMuted, startAudio, stopAudio } from "./audio";
 import type { Game, Hud } from "./game";
 import { startStudio } from "./main";
 import "./studio.css";
+
+const PROCESSES: [string, "cyano" | "silk", string[]][] = [
+  ["Cyanotype", "cyano", ["Coat the paper", "Dry it in the dark", "Expose under the film", "Wash", "Hang to dry"]],
+  ["Screen print", "silk", ["Coat the screen", "Dry it in the dark", "Expose over the film", "Wash out", "Pull a print", "Rack"]],
+];
 
 /** The studio in first person. Loaded only when someone walks in. */
 export default function Studio({ projectId }: { projectId?: string }) {
@@ -13,6 +18,7 @@ export default function Studio({ projectId }: { projectId?: string }) {
   const [muted, setMute] = useState(isMuted());
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
+  const [steps, setSteps] = useState(false);
 
   useEffect(() => {
     let g: Game;
@@ -33,6 +39,7 @@ export default function Studio({ projectId }: { projectId?: string }) {
 
   const enter = () => {
     startAudio();
+    hiss("room", 0.014, 160, 0.4, "lowpass"); // a room is never silent
     setEntered(true);
     game.current?.lock();
     game.current?.wake(1);
@@ -58,13 +65,15 @@ export default function Studio({ projectId }: { projectId?: string }) {
             {hud.objective && <p className="st-goal">{hud.objective}</p>}
             {hud.items.map((i) => <span key={i} className="st-item">{i}</span>)}
             <span className="spacer" />
+            <button className="btn small" aria-expanded={steps} onClick={() => setSteps(!steps)}>Steps</button>
             <button className="btn small" onClick={() => { setMuted(!muted); setMute(!muted); }}>{muted ? "Sound off" : "Sound on"}</button>
             <a className="btn small" href={back}>Image editor</a>
           </div>
           {walk && hud.locked && <span className="st-aim" data-on={!!hud.prompt} />}
           {hud.prompt && <p className={`st-prompt ${walk ? "" : "work"}`}>{hud.prompt}{walk && !hud.touch && <kbd>click</kbd>}</p>}
           {walk && !hud.locked && !hud.touch && <p className="st-note">Click to look around. Then W A S D to walk.</p>}
-          {walk && hud.touch && <p className="st-note">Left thumb walks, right thumb looks. Tap things to use them.</p>}
+          {walk && hud.touch && !hud.moved && <p className="st-note">Left thumb walks, right thumb looks. Tap things to use them.</p>}
+          {walk && hud.touch && <span className="st-stick" />}
           {!walk && (
             <div className="st-bottom">
               {hud.hint && <p className="st-hint">{hud.hint}</p>}
@@ -73,6 +82,16 @@ export default function Studio({ projectId }: { projectId?: string }) {
                 {hud.actions.map((a) => <button key={a.id} className="btn primary" onClick={() => game.current?.station?.action?.(a.id)}>{a.label}</button>)}
                 <button className="btn" onClick={() => game.current?.stepBack()}>Step back</button>
               </div>
+            </div>
+          )}
+          {steps && (
+            <div className="st-steps">
+              {PROCESSES.map(([name, key, list]) => (
+                <section key={key}>
+                  <h3>{name}</h3>
+                  <ol>{list.map((s, i) => <li key={s} className={hud.progress[key] > i + 1 ? "done" : hud.progress[key] === i + 1 ? "now" : ""}>{s}</li>)}</ol>
+                </section>
+              ))}
             </div>
           )}
           {hud.later && <p className="st-later">{hud.later}</p>}
@@ -93,7 +112,7 @@ export default function Studio({ projectId }: { projectId?: string }) {
         <div className="st-door">
           <div className="dialog">
             <h1>The studio</h1>
-            <p>Walk in, put on an apron, and print your film by hand: coat the paper, let the sun expose it, wash it in the sink.</p>
+            <p>Walk in, put on an apron, and print your film by hand. A cyanotype: coat the paper, let the sun expose it, wash it in the sink. A screen print: coat the mesh, wash the picture open, pull the ink.</p>
             <ul>
               <li><b>Look</b> move the mouse, or drag on a phone</li>
               <li><b>Walk</b> W A S D or the arrow keys; left thumb on a phone</li>

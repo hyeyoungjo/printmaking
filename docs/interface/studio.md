@@ -43,4 +43,11 @@ the gesture, almost no text, sound. Add: a first-person room, and a print at the
 - 2026-12-11: room, walking, apron, HUD. Cyanotype works end to end: print film, mix, coat (brush runs dry), dry in the
   drawers, contact frame and blind, wash tray with tap, peroxide, line, saved picture. Checked by `demos/studio-walk.ts`,
   which plays the whole process and saves a picture of each step.
-- Next: screen print stations, water and brush polish, touch test, slow-computer test.
+- 2026-12-11: screen print works end to end: scoop coater, drying drawer, exposure unit, spray washout, press with ink
+  pots and squeegee (flood stroke, print stroke), drying rack, saved picture. Checked by `demos/studio-silk.ts`.
+- Measured: 60 fps at 1.5x on an M4; without a graphics card (SwiftShader) the resolution steps down to 0.8x and it
+  holds about 54 fps. 25-70 draw calls, about 1,200 triangles, the studio chunk is 165 kB gzipped. Touch (thumb stick,
+  drag to look, tap) and real mouse input were driven through Playwright.
+- Previews: `docs/demos/studio-cyanotype.mp4`, `docs/demos/studio-screenprint.mp4` (the test walks, recorded; no sound).
+- Not done: nothing is remembered after a reload; washing the ink out of the screen; more than one color on a print;
+  hands; a phone has not been tried for real.

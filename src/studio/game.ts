@@ -17,6 +17,8 @@ export interface Hud {
   actions: { id: string; label: string }[]; // buttons for the station you are at
   meter: { label: string; value: string } | null;
   finished: string | null; // a picture of the finished print
+  progress: { cyano: number; silk: number }; // how far each process has come
+  moved: boolean; // has walked or looked: the first instructions can go
 }
 
 /** Something that can be pointed at and used. `label` null = not now. */
@@ -45,7 +47,7 @@ export class Game {
   scene: THREE.Scene;
   body = new THREE.Group(); // follows the walker, turning but never tilting: the apron hangs from it
   hand = new THREE.Group(); // what is being carried, in the corner of the view
-  hud: Hud = { objective: "", prompt: null, mode: "walk", station: null, hint: null, locked: false, touch: false, later: null, items: [], actions: [], meter: null, finished: null };
+  hud: Hud = { objective: "", prompt: null, mode: "walk", station: null, hint: null, locked: false, touch: false, later: null, items: [], actions: [], meter: null, finished: null, progress: { cyano: 0, silk: 0 }, moved: false };
   onHud: (h: Hud) => void = () => {};
   pos = new THREE.Vector3(-1.5, 0, 2.2);
   yaw = 0.62; // looking toward the pegs and into the room
@@ -61,7 +63,6 @@ export class Game {
   private last = 0;
   private ray = new THREE.Raycaster();
   private aim: Hot | null = null;
-  private walkPose = { pos: new THREE.Vector3(), yaw: 0, pitch: 0 };
   private bob = 0;
   private stepAt = 0;
   private stick = { id: -1, x: 0, y: 0, ox: 0, oy: 0 };
@@ -212,6 +213,7 @@ export class Game {
     this.stepAt += went;
     if (this.stepAt > 0.62) { this.stepAt = 0; sfx.step(); }
     this.findAim();
+    if (went > 0) this.setHud({ moved: true });
     return true;
   }
 
@@ -341,7 +343,6 @@ export class Game {
   enter(s: Station) {
     if (this.station === s) return;
     if (document.pointerLockElement === this.canvas) document.exitPointerLock();
-    if (!this.station) this.walkPose = { pos: this.camera.position.clone(), yaw: this.yaw, pitch: this.pitch };
     this.station?.leave?.();
     this.station = s;
     this.keys.clear();
@@ -359,9 +360,9 @@ export class Game {
     if (!s) return;
     s.leave?.();
     this.station = null;
-    const from = this.camera.position.clone(), q0 = this.camera.quaternion.clone(), w = this.walkPose;
+    const from = this.camera.position.clone(), q0 = this.camera.quaternion.clone();
     // step back to where you stood, still looking at the work
-    const to = new THREE.Vector3(this.pos.x, EYE, this.pos.z), look = new THREE.Euler(Math.max(-0.5, w.pitch - 0.25), w.yaw, 0, "YXZ");
+    const to = new THREE.Vector3(this.pos.x, EYE, this.pos.z), look = new THREE.Euler(-0.42, this.yaw, 0, "YXZ");
     const q1 = new THREE.Quaternion().setFromEuler(look);
     this.tween(0.55, (k) => {
       this.camera.position.lerpVectors(from, to, ease(k));
@@ -390,7 +391,7 @@ export class Game {
   }
   /** In the corner of the view, as if held out in front. */
   carry(obj: THREE.Object3D, done?: () => void) {
-    this.give(obj, this.hand, new THREE.Vector3(0.2, -0.2, -0.5), new THREE.Euler(-1.05, -0.25, 0.08), 0.62, 0.5, done);
+    this.give(obj, this.hand, new THREE.Vector3(-0.2, -0.2, -0.5), new THREE.Euler(-1.05, 0.25, -0.08), 0.62, 0.5, done); // paper in the left hand, a screen in the right
   }
 
   /** The clock runs ahead. Used wherever the real thing is: wait. */
@@ -406,7 +407,11 @@ export class Game {
     }, () => { this.setHud({ later: null }); done(); });
   }
 
+  /** Where the walking thumb is, for drawing it. */
+  get thumb() { return this.stick.id < 0 ? null : { x: this.stick.ox, y: this.stick.oy, dx: this.stick.x, dy: this.stick.y }; }
+
   setHud(patch: Partial<Hud>) {
+    if (patch.finished && document.pointerLockElement === this.canvas) document.exitPointerLock();
     let changed = false;
     for (const k of Object.keys(patch) as (keyof Hud)[]) if (this.hud[k] !== patch[k]) { changed = true; break; }
     if (!changed) return;

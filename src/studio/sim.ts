@@ -151,7 +151,7 @@ vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
 vec3 sheetTint(vec4 s, float ox, float over) {
   float coat = s.r, D = 1.0 - exp(-6.4 * s.b), stain = s.a;
   // before the wash: yellow-green, then green, slate blue, and a bronzed gray when it has had too much
-  vec3 pre = mix(lin(vec3(0.80, 0.83, 0.30)), lin(vec3(0.47, 0.63, 0.43)), smoothstep(0.0, 0.3, D));
+  vec3 pre = mix(lin(vec3(0.79, 0.81, 0.16)), lin(vec3(0.47, 0.63, 0.43)), smoothstep(0.0, 0.3, D));
   pre = mix(pre, lin(vec3(0.30, 0.43, 0.55)), smoothstep(0.25, 0.75, D));
   pre = mix(pre, lin(vec3(0.46, 0.49, 0.50)), smoothstep(0.86, 1.0, D) * 0.65);
   // after: Prussian blue, paler and grayer until the air has deepened it

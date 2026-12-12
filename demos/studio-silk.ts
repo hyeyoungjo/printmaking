@@ -3,7 +3,8 @@
 import { chromium } from 'playwright';
 const O = (process.env.OUT ?? '.') + '/';
 const b = await chromium.launch({ channel: 'chrome', args: process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--use-angle=metal'] });
-const p = await (await b.newContext({ viewport: { width: 1280, height: 760 }, deviceScaleFactor: Number(process.env.SCALE ?? 1) })).newPage();
+const context = await b.newContext({ viewport: { width: 1280, height: 760 }, deviceScaleFactor: Number(process.env.SCALE ?? 1), ...(process.env.VIDEO ? { recordVideo: { dir: process.env.VIDEO, size: { width: 1280, height: 760 } } } : {}) });
+const p = await context.newPage();
 p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log('LOG', m.text().slice(0, 400)));
 await p.goto('http://localhost:5179/#/studio');
 await p.getByRole('button', { name: 'Walk in' }).click({ timeout: 20000 });
@@ -50,4 +51,5 @@ await act('into the rack'); await wait(1500); await shot('finished'); console.lo
 const pic = await p.evaluate(`window.__studio.hud.finished`);
 if (pic) (await import('node:fs')).writeFileSync(O + 'print.jpg', Buffer.from(String(pic).split(',')[1], 'base64'));
 console.log(await p.evaluate(`JSON.stringify({ ms: window.__studio.stats.ms, calls: window.__studio.renderer.info.render.calls, tris: window.__studio.renderer.info.render.triangles, tex: window.__studio.renderer.info.memory.textures })`));
+await context.close();
 await b.close();

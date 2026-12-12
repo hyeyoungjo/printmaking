@@ -26,7 +26,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
   const filmTex = new THREE.CanvasTexture(films.positive);
   const screen = new Screen(r, films.aspect, mats.steel);
   const q = { where: "stand" as "stand" | "hand" | "drawer" | "unit" | "sink" | "press" };
-  const goal = (objective: string) => game.setHud({ objective });
+  const goal = (objective: string, step: number) => game.setHud({ objective, progress: { ...game.hud.progress, silk: step } });
   const need = (text: string | null) => (text === null ? null : worn() ? text : "Put on an apron first");
   const inHand = (stage: Screen["stage"]) => q.where === "hand" && screen.stage === stage;
   const carry = (done?: () => void) => { q.where = "hand"; game.give(screen.group, game.hand, v3(0.27, -0.27, -0.62), new THREE.Euler(-1.1, -0.3, 0.1), 0.5, 0.55, done); };
@@ -85,7 +85,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
         coater.rotation.x = 0;
         carry();
         game.stepBack();
-        goal("Dry the screen flat, in the dark drawers");
+        goal("Dry the screen flat, in the dark drawers", 2);
       },
     };
     game.stand(screen.group, stand, () => need(q.where === "stand" && (screen.stage === "bare" || screen.stage === "coated") ? "Coat the screen with emulsion" : null));
@@ -123,7 +123,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
             game.later(60, "An hour later", (k) => { screen.settle(k - was, 1.1); was = k; }, () => slide(true, () => {
               screen.settle(1, 1);
               screen.stage = "dry";
-              carry(() => slide(false, () => { busy = false; goal("Expose the screen on the light table, over your positive film"); }));
+              carry(() => slide(false, () => { busy = false; goal("Expose the screen on the light table, over your positive film", 3); }));
             }));
           });
         }));
@@ -210,7 +210,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
           carry();
           game.setHud({ meter: null });
           game.stepBack();
-          goal("Wash the image open at the sink, with the spray");
+          goal("Wash the image open at the sink, with the spray", 4);
         }
       },
     });
@@ -293,7 +293,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
           screen.stage = "ready";
           carry();
           game.stepBack();
-          goal("Clamp the screen in the press and pull a print");
+          goal("Clamp the screen in the press and pull a print", 5);
         });
       },
     };
@@ -443,7 +443,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
         sfx.paper();
         game.carry(print.mesh);
         game.stepBack();
-        goal("Slide the print into the drying rack");
+        goal("Slide the print into the drying rack", 6);
       },
     };
     game.add(take);
@@ -484,7 +484,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
           print = new Print(r, films.aspect);
           paperSpot.add(print.mesh);
           p.busy = false;
-          goal("Pull another: flood the ink back, lower the screen, pull");
+          goal("Pull another: flood the ink back, lower the screen, pull", 7);
           game.wake(1);
         });
       },
