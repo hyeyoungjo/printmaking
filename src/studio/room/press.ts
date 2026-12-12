@@ -28,11 +28,13 @@ class Felt {
   }
   /** `up` 0 = flat on the bed, 1 = over the roller. `x0` is where it is caught. */
   bend(up: number, x0: number) {
-    const ds = (FELT.len - this.short) / FELT.n, R = TOP_R + 0.012 + this.lift * 0.8, around = Math.PI * R;
+    const ds = (FELT.len - this.short) / FELT.n, R = TOP_R + 0.012 + this.lift * 0.8;
+    // Thrown back: up around the roller, over the top, down its far side, and the rest lying on the bed behind it.
+    const over = 1.5 * Math.PI * R, drop = over + R * 0.55, bend = 0.035, land = drop + bend * Math.PI / 2;
+    const heading = (s: number) => (s < over ? s / R : s < drop ? 1.5 * Math.PI : s < land ? 1.5 * Math.PI - (s - drop) / bend : Math.PI);
     let x = x0, y = BED.y + BED.t / 2 + this.lift + 0.001;
     for (let i = 0; i <= FELT.n; i++) {
-      const s = i * ds, curl = s < around ? s / R : Math.PI + Math.min(1.15, (s - around) / 0.16);
-      const a = curl * up, nx = -Math.sin(a) * FELT.t, ny = Math.cos(a) * FELT.t;
+      const a = heading(i * ds) * up, nx = -Math.sin(a) * FELT.t, ny = Math.cos(a) * FELT.t;
       const p = i * 4, z = FELT.w / 2 - this.short * 0.3;
       this.pos.setXYZ(p, x + nx, y + ny, -z); this.pos.setXYZ(p + 1, x + nx, y + ny, z); this.pos.setXYZ(p + 2, x, y, -z); this.pos.setXYZ(p + 3, x, y, z);
       x += Math.cos(a) * ds; y += Math.sin(a) * ds;

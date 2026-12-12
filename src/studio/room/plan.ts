@@ -3,11 +3,11 @@
 export type Kind = "counter" | "drawers" | "sink" | "shallow" | "table" | "press" | "rack" | "uv" | "hooks" | "mirror" | "board";
 export interface Item { kind: Kind; name?: string; x: number; y: number; w: number; d: number; front: 0 | 1 | 2 | 3 }
 
-export const SIZE = { w: 11.2, d: 8.5, h: 3 };
+export const SIZE = { w: 11.2, d: 8.5, h: 3.4 };
 export const HALL = { x: 0, y: 8.5, w: 1.75, d: 1.9 };
 export const DARK = { x: 3.6, y: 8.5, w: 4.7, d: 2.5 };
 export const DOOR = { x0: 5.4, x1: 6.8 }; // the curtain, in the wall between the room and the darkroom
-export const WINDOWS = { y0: 0.5, y1: 4.0, sill: 1.0, top: 2.55, panes: 3 }; // in the right wall
+export const WINDOWS = { y0: 0.5, y1: 4.0, sill: 1.0, top: 2.75, panes: 3 }; // in the right wall
 
 // Aisles are at least 1.35 m, so nobody squeezes past anything.
 export const ITEMS: Record<string, Item> = {

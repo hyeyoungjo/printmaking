@@ -15,6 +15,7 @@ await at(2.0, 1.75, 0.35, -0.75); await click('door', 500);
 await at(6.25, 4.05, 0, -0.42); await click('felt', 900);
 await at(5.3, 4.3, 0, -0.38); await click('wheel', 4400);
 await at(6.25, 4.05, 0.3, -0.42); await p.waitForTimeout(500); await p.screenshot({ path: `${O}r-through.png` });
+await at(3.0, 6.75, Math.PI, -0.75); await click('rack', 1100);
 // walking: frame times along the long aisle and through the curtain
 await at(1.4, 7.0, -Math.PI / 2, -0.1); await p.evaluate(`(() => { window.__t = []; let last = performance.now(); const f = (x) => { window.__t.push(x - last); last = x; if (window.__t.length < 400) requestAnimationFrame(f); }; requestAnimationFrame(f); })()`);
 await p.keyboard.down('w'); await p.waitForTimeout(3000); await p.keyboard.up('w'); const w: number[] = await p.evaluate(`window.__t.slice(2, 170)`); console.log('walk avg', (w.reduce((a, c) => a + c, 0) / w.length).toFixed(1), 'worst', Math.max(...w).toFixed(1));

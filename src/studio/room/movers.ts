@@ -7,7 +7,7 @@ import type { Game } from "../game";
 import type { Mats } from "./materials";
 
 interface Part { mat: keyof Mats; key: string; make: () => THREE.BufferGeometry; local: THREE.Matrix4 }
-interface Mover { base: THREE.Matrix4; parts: Part[]; ids: [THREE.BatchedMesh, number][]; kind: "drawer" | "door"; hinge: number; reach: number; size: [number, number]; open: number; proxy: THREE.Mesh; busy: boolean }
+interface Mover { base: THREE.Matrix4; parts: Part[]; ids: [THREE.BatchedMesh, number][]; kind: "drawer" | "door" | "shelf"; stack?: Mover[]; hinge: number; reach: number; size: [number, number]; open: number; proxy: THREE.Mesh; busy: boolean }
 
 const at = (x: number, y: number, z: number, rz = 0) => new THREE.Matrix4().makeRotationZ(rz).setPosition(x, y, z);
 const handle = () => {
@@ -37,6 +37,19 @@ export class Movers {
     this.list.push({ base: base.clone(), parts, ids: [], kind, hinge: -side * w / 2, reach: depth * 0.68, size: [w, h], open: 0, proxy, busy: false });
   }
 
+  /** A wire tray of a drying rack, hinged along its back edge. `stack`: the trays of one rack, bottom first. */
+  shelf(base: THREE.Matrix4, w: number, d: number, stack: unknown[]) {
+    const make = () => mergeGeometries([
+      ...[-1, 1].flatMap((s) => [new THREE.BoxGeometry(w, 0.007, 0.007).translate(0, 0, s * d / 2), new THREE.BoxGeometry(0.007, 0.007, d).translate(s * w / 2, 0, 0)]),
+      ...Array.from({ length: 13 }, (_, j) => new THREE.BoxGeometry(0.003, 0.003, d).translate(-w / 2 + (w / 14) * (j + 1), 0, 0)),
+    ])!;
+    const proxy = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d));
+    proxy.visible = false;
+    const x: Mover = { base: base.clone(), parts: [{ mat: "chrome", key: `s${w.toFixed(2)}x${d.toFixed(2)}`, make, local: at(0, 0, 0) }], ids: [], kind: "shelf", stack: stack as Mover[], hinge: -d / 2, reach: 0, size: [w, d], open: 0, proxy, busy: false };
+    (stack as Mover[]).push(x);
+    this.list.push(x);
+  }
+
   build(scene: THREE.Scene) {
     for (const mat of new Set(this.list.flatMap((x) => x.parts.map((p) => p.mat)))) {
       const shapes = new Map<string, THREE.BufferGeometry>();
@@ -56,6 +69,7 @@ export class Movers {
     x.open = k;
     const move = new THREE.Matrix4();
     if (x.kind === "drawer") move.makeTranslation(0, 0, k * x.reach);
+    else if (x.kind === "shelf") move.makeTranslation(0, 0, x.hinge).multiply(new THREE.Matrix4().makeRotationX(-k * 1.12)).multiply(new THREE.Matrix4().makeTranslation(0, 0, -x.hinge));
     else move.makeTranslation(x.hinge, 0, 0.009).multiply(new THREE.Matrix4().makeRotationY(Math.sign(x.hinge) * k * 1.75)).multiply(new THREE.Matrix4().makeTranslation(-x.hinge, 0, -0.009));
     const now = x.base.clone().multiply(move), q = new THREE.Matrix4();
     x.parts.forEach((p, i) => { const [mesh, id] = x.ids[i]; mesh.setMatrixAt(id, q.multiplyMatrices(now, p.local)); });
@@ -64,11 +78,16 @@ export class Movers {
   }
   /** Makes each of them something you can click. */
   use(game: Game) {
-    for (const x of this.list) game.add({ obj: x.proxy, quiet: true, reach: 1.75, label: () => (x.busy ? null : x.open ? "Close" : "Open"), use: () => {
-      const from = x.open, to = from ? 0 : 1;
-      x.busy = true;
-      sfx.drawer();
-      game.tween(0.5, (k) => this.set(x, from + (to - from) * (1 - (1 - k) ** 3)), () => { x.busy = false; game.world.relight(); game.wake(); });
+    for (const x of this.list) game.add({ obj: x.proxy, quiet: true, reach: 1.75, label: () => (x.busy ? null : x.kind === "shelf" ? (x.open ? "Lower" : "Lift") : x.open ? "Close" : "Open"), use: () => {
+      const to = x.open ? 0 : 1, i = x.stack?.indexOf(x) ?? 0;
+      // a tray takes those above it up with it, and those below it down
+      const all = x.stack ? x.stack.filter((y, j) => y.open !== to && (to ? j >= i : j <= i)) : [x];
+      (x.kind === "shelf" ? sfx.clip : sfx.drawer)();
+      for (const y of all) {
+        const from = y.open, late = x.stack ? Math.abs(x.stack.indexOf(y) - i) * 0.035 : 0;
+        y.busy = true;
+        game.tween(0.5 + late, (k) => { const q = Math.max(0, (k * (0.5 + late) - late) / 0.5); this.set(y, from + (to - from) * (1 - (1 - q) ** 3)); }, () => { y.busy = false; game.world.relight(); game.wake(); });
+      }
     } });
   }
   get count() { return this.list.length; }

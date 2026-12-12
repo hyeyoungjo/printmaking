@@ -103,7 +103,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
       if (it.kind === "table") table(k, movers, m, s.w, s.d);
       if (it.kind === "sink") sink(k, movers, m, s.w, s.d, 0.26, [-s.w / 4, s.w / 4]);
       if (it.kind === "shallow") sink(k, movers, m, s.w, s.d, 0.1, [0]);
-      if (it.kind === "rack") rack(k, m, s.w, s.d);
+      if (it.kind === "rack") rack(k, movers, m, s.w, s.d);
       if (it.kind === "board") {
         k.box(s.w, 1.15, 0.018, m.birch, 0, 1.62, -0.055);
         k.box(s.w - 0.05, 1.1, 0.004, m.white, 0, 1.62, -0.044);
@@ -177,9 +177,9 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
       for (const e of [-1, 1]) { k.box(t, Hh + t * 2, 0.03, m.birch, e * (W / 2 + t / 2), 0, 0.015, { r: 0.001 }); k.box(W, t, 0.03, m.birch, 0, e * (Hh / 2 + t / 2), 0.015, { r: 0.001 }); }
     }, y);
   };
-  ["cyano-fern", "gel-coral", "cyano-ginkgo", "plexi-black", "gel-green"].forEach((f, i) => hang(f, X0, 1.72, wz(1.0 + i * 0.78), Math.PI / 2));
-  ["cyano-lace", "screen-maple", "gel-violet"].forEach((f, i) => hang(f, wx(5.55 + i * 0.7), 1.72, Z0, 0));
-  ["cyano-monstera", "plexi-ochre"].forEach((f, i) => hang(f, wx(9.35 + i * 0.7), 1.72, Z1, Math.PI));
+  ["cyano-fern", "gel-coral", "cyano-ginkgo", "plexi-black", "gel-green"].forEach((f, i) => hang(f, X0, 1.62, wz(1.0 + i * 0.78), Math.PI / 2));
+  ["cyano-lace", "screen-maple", "gel-violet"].forEach((f, i) => hang(f, wx(5.55 + i * 0.7), 1.62, Z0, 0));
+  ["cyano-monstera", "plexi-ochre"].forEach((f, i) => hang(f, wx(9.35 + i * 0.7), 1.62, Z1, Math.PI));
   const bd = spot("board");
   for (const [file, dz] of [["print-cyanotype.jpg", -0.5], ["print-screen.jpg", 0.45]] as const) {
     const tex = loadTex.load(`${import.meta.env.BASE_URL}samples/${file}`, () => scene.userData.wake?.());
@@ -208,8 +208,8 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
     const c = l.shadow.camera; c.left = -7.2; c.right = 7.2; c.top = 6.2; c.bottom = -6.2; c.near = 0.5; c.far = 20;
     add(l.target);
   }
-  for (const [x, y] of [[3.6, 5.3], [7.6, 5.3], [5.6, 1.6]]) { const p = add(new THREE.PointLight("#ffffff", 2.4, 9, 1.6)); p.position.set(wx(x), 2.1, wz(y)); }
-  for (const [x, y, len] of [[3.8, 4.85, 2.1], [6.8, 4.85, 2.1], [3.8, 5.75, 2.1], [6.8, 5.75, 2.1], [3.4, 1.4, 2.1], [6.4, 1.4, 2.1], [9.0, 1.4, 1.8]]) lamp(k, m, wx(x), wz(y), len, 2.35, H);
+  for (const [x, y] of [[3.6, 5.3], [7.6, 5.3], [5.6, 1.6]]) { const p = add(new THREE.PointLight("#ffffff", 2.4, 9, 1.6)); p.position.set(wx(x), 2.55, wz(y)); }
+  for (const [x, y, len] of [[3.8, 4.85, 2.1], [6.8, 4.85, 2.1], [3.8, 5.75, 2.1], [6.8, 5.75, 2.1], [3.4, 1.4, 2.1], [6.4, 1.4, 2.1], [9.0, 1.4, 1.8]]) lamp(k, m, wx(x), wz(y), len, 2.85, H);
   k.box(0.1, 0.3, 0.035, m.paintedSteel, wx(6), 1.95, dark.z1 - 0.02, { r: 0.012 });
   k.box(0.075, 0.24, 0.004, m.red, wx(6), 1.95, dark.z1 - 0.039, { r: 0 });
   const r1 = add(new THREE.PointLight("#ff2312", 4.5, 6, 1.1)); r1.position.set(wx(6), 1.95, dark.z1 - 0.25);

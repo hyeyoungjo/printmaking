@@ -14,7 +14,7 @@ export function startRoom(canvas: HTMLCanvasElement) {
   game.camera.layers.enable(OWN_EYES);
   game.ticks.push((dt) => room.tick(dt, game.pos));
   room.use(game);
-  for (const it of Object.values(ITEMS)) if (it.name) game.place(it.name, wx(it.x + it.w / 2), it.kind === "rack" ? 1.7 : 1.35, wz(it.y + it.d / 2));
+  // No names floating over things: the room should say what it is by how it looks.
   const ready = Promise.all([room.ready, loadAvatar().then((me) => {
     if (!me) return;
     me.group.position.z = 0.17; // the eyes are in front of the neck

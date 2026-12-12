@@ -78,18 +78,19 @@ export function sink(k: Kit, v: Movers, m: Mats, w: number, d: number, deep: num
 }
 /** A drying rack: many wire shelves in a white frame, on castors. */
 export const RACK = { base: 0.24, gap: 0.085, n: 15 };
-export function rack(k: Kit, m: Mats, w: number, d: number) {
-  const h = RACK.base + RACK.gap * RACK.n;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    k.box(0.026, h - 0.07, 0.026, m.paintedSteel, sx * (w / 2 - 0.013), (h + 0.07) / 2, sz * (d / 2 - 0.013));
-    k.cyl(0.032, 0.022, m.rubber, sx * (w / 2 - 0.013), 0.033, sz * (d / 2 - 0.013), { rz: Math.PI / 2 });
+export function rack(k: Kit, v: Movers, m: Mats, w: number, d: number) {
+  const h = RACK.base + RACK.gap * RACK.n + 0.03;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      k.box(0.026, h - 0.07, 0.026, m.paintedSteel, sx * (w / 2 - 0.013), (h + 0.07) / 2, sz * (d / 2 - 0.013));
+      k.cyl(0.032, 0.022, m.rubber, sx * (w / 2 - 0.013), 0.033, sz * (d / 2 - 0.013), { rz: Math.PI / 2 });
+    }
+    k.box(0.02, 0.02, d - 0.026, m.paintedSteel, sx * (w / 2 - 0.013), 0.1, 0); k.box(0.02, 0.02, d - 0.026, m.paintedSteel, sx * (w / 2 - 0.013), h - 0.01, 0);
   }
-  for (let i = 0; i < RACK.n; i++) {
-    const y = RACK.base + i * RACK.gap;
-    for (const s of [-1, 1]) { k.box(w - 0.04, 0.007, 0.007, m.chrome, 0, y, s * (d / 2 - 0.013), { r: 0 }); k.box(0.007, 0.007, d - 0.04, m.chrome, s * (w / 2 - 0.013), y, 0, { r: 0 }); }
-    for (let j = 1; j < 12; j++) k.box(0.0028, 0.0028, d - 0.03, m.chrome, -w / 2 + (w / 12) * j, y, 0, { r: 0 });
-  }
-  k.box(w, 0.026, d, m.paintedSteel, 0, h, 0);
+  k.box(w - 0.026, 0.02, 0.02, m.paintedSteel, 0, 0.1, -d / 2 + 0.013); k.box(w - 0.026, 0.02, 0.02, m.paintedSteel, 0, h - 0.01, -d / 2 + 0.013);
+  // each shelf is a sprung wire tray hinged at the back: lift one and those above go up with it
+  const stack: unknown[] = [];
+  for (let i = 0; i < RACK.n; i++) v.shelf(k.local(0, RACK.base + i * RACK.gap, 0), w - 0.06, d - 0.04, stack);
 }
 export function stool(k: Kit, m: Mats, x: number, z: number) {
   k.place(x, z, x * 3, () => {

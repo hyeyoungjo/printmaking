@@ -64,7 +64,7 @@ export async function loadAvatar(): Promise<Avatar | null> {
   const walk = mixer.clipAction(walkClip).play();
   const idle = mixer.clipAction(THREE.AnimationUtils.subclip(idleFile.animations[0], "stand", 0, 165, 30)).setLoop(THREE.LoopPingPong, Infinity).play();
   // On top of the recording: hips toward where you walk with the chest kept forward, and a head that looks where you look.
-  const extra = ["Hips", "Spine", "Neck", "Head", "LeftArm", "RightArm"].map((name) => ({ name, b: bone(name), q: new THREE.Quaternion() }));
+  const extra = ["Hips", "Spine", "Neck", "Head", "LeftUpLeg", "RightUpLeg"].map((name) => ({ name, b: bone(name), q: new THREE.Quaternion() }));
   const frame = new THREE.Quaternion(), pw = new THREE.Quaternion(), r = new THREE.Quaternion(), e = new THREE.Euler();
   const turn = (b: THREE.Bone, x: number, y: number, z = 0) => {
     b.parent!.getWorldQuaternion(pw).premultiply(frame); // the parent, seen from the body
@@ -72,6 +72,8 @@ export async function loadAvatar(): Promise<Avatar | null> {
     b.quaternion.premultiply(pw).premultiply(r).premultiply(pw.invert());
     b.updateWorldMatrix(false, false);
   };
+  const spine = ["Spine", "Spine1", "Spine2"].map((n) => bone(n)).filter(Boolean).map((b) => ({ b, rest: b.quaternion.clone() }));
+  const v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
   let amount = 0, twist = 0, posed = false;
   const update = (dt: number, m: Move) => {
     if (posed) for (const x of extra) x.b.quaternion.copy(x.q); // back to the recording before it moves on
@@ -82,6 +84,8 @@ export async function loadAvatar(): Promise<Avatar | null> {
     walk.setEffectiveWeight(amount); idle.setEffectiveWeight(1 - amount);
     if (m.speed > 0.05) walk.setEffectiveTimeScale((back ? -1 : 1) * m.speed / natural);
     mixer.update(dt);
+    // The recording sways the chest more than a person in a stiff apron does, and the bib creased with it.
+    for (const x of spine) x.b.quaternion.slerp(x.rest, 0.65);
     for (const x of extra) x.q.copy(x.b.quaternion);
     posed = true;
     group.updateWorldMatrix(true, true);
@@ -89,6 +93,12 @@ export async function loadAvatar(): Promise<Avatar | null> {
     const by = Object.fromEntries(extra.map((x) => [x.name, x.b]));
     turn(by.Hips, 0, twist); by.Hips.updateWorldMatrix(false, true);
     turn(by.Spine, 0, -twist); by.Spine.updateWorldMatrix(false, true);
+    // The recording walks with the toes turned out. Each leg is turned from the hip until its foot points where it is going.
+    for (const side of ["Left", "Right"]) {
+      const toe = bone(side + "ToeBase").getWorldPosition(v1).sub(bone(side + "Foot").getWorldPosition(v2)).applyQuaternion(frame);
+      turn(by[side + "UpLeg"], 0, Math.atan2(toe.x, -toe.z) * 0.9);
+      by[side + "UpLeg"].updateWorldMatrix(false, true);
+    }
     turn(by.Neck, m.pitch * 0.35, 0); turn(by.Head, m.pitch * 0.4, 0);
   };
   update(0, { forward: 0, side: 0, speed: 0, pitch: 0 });
