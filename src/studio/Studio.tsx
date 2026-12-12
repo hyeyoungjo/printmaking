@@ -95,6 +95,7 @@ export default function Studio({ projectId }: { projectId?: string }) {
               ))}
             </div>
           )}
+          {hud.gesture && <span className="st-swish" aria-hidden="true"><i /><svg viewBox="0 0 48 56"><path d="M18 30V8a4 4 0 0 1 8 0v16l2-.2a4 4 0 0 1 7 1.600a4 4 0 0 1 7 2.600V40c0 9-5 14-13 14h-3c-6 0-9-3-12-8L7 35c-2-4 3-7 6-4z" /></svg></span>}
           {hud.later && <p className="st-later">{hud.later}</p>}
           {hud.finished && (
             <div className="scrim">

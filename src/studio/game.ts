@@ -18,6 +18,7 @@ export interface Hud {
   meter: { label: string; value: string } | null;
   finished: string | null; // a picture of the finished print
   progress: { cyano: number; silk: number }; // how far each process has come
+  gesture: "swish" | null; // a hand showing the movement to make, until it has been made
   moved: boolean; // has walked or looked: the first instructions can go
 }
 
@@ -49,7 +50,7 @@ export class Game {
   body = new THREE.Group(); // follows the walker, turning but never tilting: the apron hangs from it
   hand = new THREE.Group(); // what is being carried, in the corner of the view
   skin = new THREE.MeshStandardMaterial({ color: "#e0b090", roughness: 0.6 });
-  hud: Hud = { objective: "", prompt: null, mode: "walk", station: null, hint: null, locked: false, touch: false, later: null, items: [], actions: [], meter: null, finished: null, progress: { cyano: 0, silk: 0 }, moved: false };
+  hud: Hud = { objective: "", prompt: null, mode: "walk", station: null, hint: null, locked: false, touch: false, later: null, items: [], actions: [], meter: null, finished: null, progress: { cyano: 0, silk: 0 }, gesture: null, moved: false };
   onHud: (h: Hud) => void = () => {};
   pos = new THREE.Vector3(-1.5, 0, 2.2);
   yaw = 0.62; // looking toward the pegs and into the room
@@ -456,8 +457,18 @@ export class Game {
       this.yaw = look.y;
       this.pitch = look.x;
       this.body.visible = true;
-      this.setHud({ mode: "walk", station: null, hint: null, actions: [], meter: null });
+      this.setHud({ mode: "walk", station: null, hint: null, actions: [], meter: null, gesture: null });
       this.findAim();
+    });
+  }
+  /** Moves the eye while staying at the station: down over the work, or back up. */
+  lean(eye: THREE.Vector3, look: THREE.Vector3) {
+    const from = this.camera.position.clone(), q0 = this.camera.quaternion.clone();
+    const q1 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, look, new THREE.Vector3(0, 1, 0))), at = this.station;
+    this.tween(0.7, (k) => {
+      if (this.station !== at) return;
+      this.camera.position.lerpVectors(from, eye, ease(k));
+      this.camera.quaternion.slerpQuaternions(q0, q1, ease(k));
     });
   }
   /** Where the feet go for a station, so stepping back is a step and not a flight. */

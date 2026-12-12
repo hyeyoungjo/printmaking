@@ -45,6 +45,7 @@ await act('Lower the blind'); await wait(1200); await act('Open the frame'); awa
 await act('Take the print'); await wait(1300); await shot('carry-exposed');
 await act('wash tray'); await wait(1500); await shot('in-tray'); console.log(await hud());
 await act('water on'); await wait(800); await shot('tap');
+await wait(700);
 const wy = 0.69, cx = 0.74, cz = -2.4;
 for (let k = 0; k < 5; k++) {
   await drag([...line([cx - 0.13, wy, cz + 0.12], [cx + 0.13, wy, cz - 0.1], 14), ...line([cx + 0.13, wy, cz + 0.1], [cx - 0.13, wy, cz - 0.12], 14)], 28);

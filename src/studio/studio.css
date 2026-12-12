@@ -41,3 +41,7 @@
 .st-place { white-space: nowrap; }
 .st-place { translate: -50% -50%; padding: 2px 9px 1px; background: rgba(236, 219, 168, .92); color: var(--ink); font-size: 13px; font-weight: 700; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
 @media (max-width: 700px) { .st-place { font-size: 11.5px; } }
+.st-swish { position: absolute; left: 50%; top: 46%; width: 260px; height: 80px; margin-left: -130px; pointer-events: none; }
+.st-swish i { position: absolute; left: 20px; right: 20px; top: 12px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .85); box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .35); }
+.st-swish svg { position: absolute; left: 0; top: 8px; width: 52px; fill: #fff; stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .4)); animation: st-swish 1.3s ease-in-out infinite alternate; }
+@keyframes st-swish { to { transform: translateX(208px); } }

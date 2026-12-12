@@ -495,6 +495,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
     const waves = canFloat(r) ? new Field(128, 128, THREE.HalfFloatType) : null, wave = wavePass();
     waves?.fill(r, 0, 0, 0, 1);
     const rect = new THREE.Vector4((1 - q.sheet.w / IN) / 2, (1 - q.sheet.h / IN) / 2, q.sheet.w / IN, q.sheet.h / IN);
+    const home = new THREE.Vector2(rect.x, rect.y);
     const wu = {
       wave: { value: waves?.tex ?? null }, hasWave: { value: waves ? 1 : 0 }, sheet: { value: null as THREE.Texture | null }, hasSheet: { value: 0 }, rect: { value: rect },
       ox: { value: 0 }, over: { value: 0 }, time: { value: 0 }, running: { value: 0 }, lamp: { value: v3(1.2, 2.05, -1.9) }, pourAt: { value: pourUv },
@@ -522,7 +523,7 @@ void main() {
     base = mix(base * 0.8, lin(vec3(0.957, 0.945, 0.902)) * sheetTint(texture2D(sheet, f), ox, over) * 0.9, lift);
   }
   float dye = hasWave > 0.5 ? texture2D(wave, under).b : 0.0;
-  base *= mix(vec3(1.0), lin(vec3(0.88, 0.9, 0.36)), min(1.0, dye * 1.5));
+  base *= mix(vec3(1.0), lin(vec3(0.86, 0.86, 0.22)), min(1.0, dye * 2.4));
   base *= vec3(0.93, 0.97, 0.985);
   base *= 1.0 + clamp(((hl + hr + hu + hd) * 0.25 - h) * 90.0, -0.3, 0.7); // light gathered and spread by the ripples
   vec3 V = normalize(cameraPosition - vWorld), L = normalize(lamp - vWorld);
@@ -543,7 +544,7 @@ void main() {
     water.position.set(cx, waterY, cz);
     scene.add(water);
 
-    const s = { tap: false, stirring: false, at: new THREE.Vector2(0.5, 0.5), last: null as THREE.Vector2 | null, speed: 0, energy: 0, acc: 0, washAcc: 0, check: 0, stain: 1, flip: 1, dripping: 0, busy: false };
+    const s = { tap: false, stirring: false, at: new THREE.Vector2(0.5, 0.5), last: null as THREE.Vector2 | null, speed: 0, energy: 0, acc: 0, washAcc: 0, check: 0, stain: 1, flip: 1, dripping: 0, busy: false, swished: 0, drift: new THREE.Vector2(), vel: new THREE.Vector2() };
     const plane = new THREE.Plane(v3(0, 1, 0), -waterY), hitAt = v3(0, 0, 0);
     const setTap = (on: boolean) => {
       s.tap = on;
@@ -552,15 +553,21 @@ void main() {
       sfx.set();
       if (on) sfx.splash(0.6);
       wu.running.value = on ? 1 : 0;
+      if (q.where === "tray") acts();
       game.refreshHint();
     };
     game.add({ obj: lever, reach: 2.4, label: () => need(s.tap ? "Turn the water off" : "Turn the water on"), use: () => worn() && setTap(!s.tap) });
-    const acts = () => game.setHud({ actions: game.station === sink && q.where === "tray" ? [{ id: "lift", label: "Lift the print out" }] : [] });
+    const wide = () => game.lean(sink.eye, sink.look), close = () => game.lean(v3(cx, waterY + 0.5, cz + 0.2), v3(cx, waterY, cz - 0.045));
+    const acts = () => game.setHud({
+      actions: game.station === sink && q.where === "tray" ? [...(s.tap ? [] : [{ id: "tap", label: "Turn the water on" }]), { id: "lift", label: "Lift the print out" }] : [],
+      gesture: game.station === sink && q.where === "tray" && s.tap && s.swished < 1.6 ? "swish" : null,
+      meter: game.station === sink && q.where === "tray" ? { label: "Yellow left", value: `${Math.round(Math.max(0, s.stain - 0.03) / 0.97 * 100)}%` } : null,
+    });
     const sink: Station = {
       name: "sink", width: 1.2, eye: v3(cx + 0.3, 1.42, cz + 0.62), look: v3(cx + 0.3, bottomY, cz - 0.0),
       hint: () => (q.where === "held" ? "Step back to carry it to the drying rack. Or dip it in the peroxide first: the blue deepens at once."
         : q.where !== "tray" ? "The wash tray." : !s.tap && s.stain > 0.08 ? "Turn the water on."
-        : s.stain > 0.08 ? "Move the water over the print. The yellow is what the light didn't use: wash until none runs off." : "The water runs clear. Lift the print out: washing longer only fades it."),
+        : s.stain > 0.08 ? "Press and swish back and forth. The yellow rinses out, and the blue stays." : "The water runs clear. Lift the print out: washing longer only fades it."),
       enter: () => {
         game.feet(cx + 0.3, cz + 0.95, 0);
         if (q.where === "hand" && q.sheet.stage === "exposed") {
@@ -569,12 +576,13 @@ void main() {
             q.where = "tray";
             q.sheet.mesh.visible = false; // from here the water draws it
             wu.hasSheet.value = 1;
-            s.stain = 1; s.busy = false; s.energy = 1.5;
+            s.stain = 1; s.swished = 0; s.busy = false; s.energy = 1.5;
             sfx.plop();
+            close();
             acts();
             game.refreshHint();
           });
-        }
+        } else if (q.where === "tray") { game.wait(0.8, close); acts(); }
       },
       leave: () => {
         s.stirring = false;
@@ -588,7 +596,11 @@ void main() {
         if (type === "down") { s.stirring = true; s.last = new THREE.Vector2(u, v); sfx.splash(0.5); }
         if (type === "up") s.stirring = false;
         if (s.stirring && s.last) {
-          s.speed = Math.min(0.2, s.speed + Math.hypot(u - s.last.x, v - s.last.y));
+          const step = Math.hypot(u - s.last.x, v - s.last.y), before = s.swished;
+          s.speed = Math.min(0.2, s.speed + step);
+          s.swished += step;
+          if (before < 1.6 && s.swished >= 1.6) acts(); // they have the hang of it: the showing hand can go
+          s.vel.x += (u - s.last.x) * 1.6; s.vel.y += (v - s.last.y) * 1.6; // the paper is carried along
           s.last.set(u, v);
           s.energy = 2.5;
         }
@@ -596,6 +608,7 @@ void main() {
         return s.stirring;
       },
       action: (id) => {
+        if (id === "tap") { setTap(true); return; }
         if (id !== "lift" || q.where !== "tray" || s.busy) return;
         q.sheet.mesh.visible = true;
         wu.hasSheet.value = 0;
@@ -603,6 +616,7 @@ void main() {
         q.where = "held";
         s.dripping = 3;
         sfx.splash(0.8);
+        wide();
         game.give(q.sheet.mesh, heldSpot, v3(0, 0, 0), new THREE.Euler(-0.5, 0, 0), 0.8, 0.6);
         acts();
         game.refreshHint();
@@ -639,15 +653,21 @@ void main() {
         u.px.value.set(1 / 128, 1 / 128);
         u.at.value.copy(s.at); u.pour.value.copy(pourUv);
         s.flip = -s.flip;
-        u.push.value = stir > 0.002 ? Math.min(0.05, stir * 0.9) * s.flip : 0;
+        u.push.value = stir > 0.002 ? Math.min(0.11, stir * 2.2) * s.flip : 0;
         u.pourPush.value = s.tap ? 0.03 : 0;
-        u.dye.value = inTrayNow ? Math.min(0.05, stir * 0.5) * s.stain * 3 + (s.tap ? 0.004 : 0.0008) * s.stain : 0;
+        u.dye.value = inTrayNow ? Math.min(0.12, stir * 1.1) * s.stain * 3 + (s.tap ? 0.006 : 0.001) * s.stain : 0;
         u.fresh.value = s.tap ? 1 : 0;
         u.time.value = wu.time.value;
         waves.step(r, wave);
         wu.wave.value = waves.tex;
       }
       if (inTrayNow) {
+        // loose in the water: it slides with the hand, bumps the sides gently, and settles back
+        s.vel.addScaledVector(s.drift, -step * 5).multiplyScalar(Math.max(0, 1 - step * 3.2));
+        s.drift.addScaledVector(s.vel, step * 2.2);
+        const roomX = home.x - 0.015, roomY = home.y - 0.015;
+        s.drift.set(Math.max(-roomX, Math.min(roomX, s.drift.x)), Math.max(-roomY, Math.min(roomY, s.drift.y)));
+        rect.x = home.x + s.drift.x; rect.y = home.y + s.drift.y;
         s.washAcc += step;
         if (s.washAcc > 0.1) {
           const sheetUv = new THREE.Vector2((s.at.x - rect.x) / rect.z, (s.at.y - rect.y) / rect.w);
@@ -663,6 +683,7 @@ void main() {
           s.check = 0;
           const before = s.stain > 0.08;
           s.stain = q.sheet.measure().stain;
+          if (game.station === sink) acts();
           if (before !== s.stain > 0.08) { game.refreshHint(); if (!before) return true; sfx.ding(); }
         }
       }
