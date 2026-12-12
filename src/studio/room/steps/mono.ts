@@ -139,14 +139,14 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
   const SK = 4, skinPic = canvas(Math.ceil(AROUND / SK), Math.ceil(ACROSS / SK)), skinCtx = skinPic.getContext("2d")!, skinTex = new THREE.CanvasTexture(skinPic);
   skinTex.colorSpace = THREE.SRGBColorSpace; skinTex.wrapS = THREE.RepeatWrapping;
   const rollerMat = new THREE.MeshPhysicalMaterial({ color: "#ffffff", map: skinTex, roughness: 0.32, envMap: sheen(), envMapIntensity: 0.6 });
-  const br = brayer(m), rest = new THREE.Vector3(0.02, 0, 0.31), tool = { held: false, on: null as Surface | null, colour: null as string | null, load: 0, way: new THREE.Vector2(0, 1), at: new THREE.Vector2(), last: null as THREE.Vector3 | null, to: rest.clone(), speed: 0 };
+  const br = brayer(m), rest = new THREE.Vector3(0.02, 0, 0.31), tool = { held: false, on: null as Surface | null, colour: null as string | null, load: 0, kind: "roller" as "roller" | "knife", run: 0, way: new THREE.Vector2(0, 1), at: new THREE.Vector2(), last: null as THREE.Vector3 | null, to: rest.clone(), speed: 0 };
   br.roll.material = rollerMat;
   br.g.position.copy(rest);
   G.add(br.g);
   const baren = bambooBaren();
   baren.position.set(0.62, 0.0, -0.1);
   if (!press) G.add(baren);
-  game.grips.push({ obj: br.g, on: () => game.station === station && q.step === "ink" && (tool.held || tool.load > 0.02 || q.slab > 0.01), at: [0, 0.055, 0.125], dir: [0, 0, 1] });
+  game.grips.push({ obj: br.g, on: () => game.station === station && q.step === "ink" && tool.kind === "roller" && (tool.held || tool.load > 0.02 || q.slab > 0.01), at: [0, 0.055, 0.125], dir: [0, 0, 1] });
   game.grips.push({ obj: baren, on: () => game.station === station && q.step === "rub", at: [0, 0.03, 0], dir: [1, 0, 0] });
 
   /* found things, laid out to choose from */
@@ -259,6 +259,7 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
     if (q.step === "ink") {
       hint = q.slab < 0.01 && tool.load < 0.05 && q.inked < 0.02 ? "Put ink on the glass slab." : q.slab < 0.35 && q.inked < 0.02 ? "Roll it out on the slab until it is an even skin. Two colours rolled together mix." : q.inked < 0.12 ? "Now roll it onto the plate." : laid.length === 0 ? "Lay leaves or lace in the ink, or leave it bare." : !q.sheet ? "It needs paper: tear a sheet first." : null;
       if (q.inked > 0.02 || laid.length || q.dirty) a.push({ id: "wipe", label: "Wipe the plate and the roller" });
+      if (q.slab > 0.01) a.unshift({ id: "knife", label: tool.kind === "knife" ? "Take the roller" : "Mix with the knife" });
       if (q.slab > 0.01) a.push({ id: "slab", label: "Clean the slab" });
       if (q.dirty && q.inked < 0.02) hint = "Wipe the plate clean before the next one.";
       if (press && q.sheet && q.damp === 0) a.push({ id: "mist", label: "Mist the paper" });
@@ -310,7 +311,7 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
         const off = j - ACROSS / 2 + 0.5, x = Math.round(cx + px * off - 0.5), y = Math.round(cy + py * off - 0.5);
         if (x < 0 || y < 0 || x >= f.cw || y >= f.ch) continue; // hanging over the edge of the glass
         const at = y * f.cw + x, i = at * 4, c = (j * AROUND + around) * INK, k = j * INK;
-        const touch = Math.min(1, (ACROSS / 2 - Math.abs(off)) / 5); // the ends of a roller bear less
+        const touch = Math.min(1, (ACROSS / 2 - Math.abs(off)) / 9) * Math.min(1, 0.25 + (tool.run + s * step) / 14); // the ends of a roller bear less, and it does not come down all at once
         // all the ink that meets here
         t[0] = A[i] + ink[c] + bank[k]; t[1] = A[i + 1] + ink[c + 1] + bank[k + 1]; t[2] = A[i + 2] + ink[c + 2] + bank[k + 2]; t[3] = A[i + 3] + ink[c + 3] + bank[k + 3];
         t[4] = B[i] + ink[c + 4] + bank[k + 4]; t[5] = B[i + 1] + ink[c + 5] + bank[k + 5]; t[6] = B[i + 2] + ink[c + 6] + bank[k + 6]; t[7] = B[i + 3] + ink[c + 7] + bank[k + 7];
@@ -330,7 +331,7 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
       // the bank spreads along the roller as it is pushed
       for (let n = 0; n < INK; n++) { let prev = bank[n]; for (let j = 1; j < ACROSS - 1; j++) { const k = j * INK + n, here = bank[k], next = bank[k + INK]; bank[k] = here + 0.22 * (prev + next - 2 * here); prev = here; } }
     }
-    skin.turn += way * len;
+    skin.turn += way * len; tool.run += len;
     tool.way.set(ux, uy); tool.at.set(bx, by);
     film.changed();
     showSkin();
@@ -341,8 +342,12 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
     for (let j = 0; j < ACROSS; j++) {
       const off = j - ACROSS / 2 + 0.5, x = Math.round(tool.at.x + px * off + ux * 1.5 - 0.5), y = Math.round(tool.at.y + py * off + uy * 1.5 - 0.5), k = j * INK;
       if (bank[k + INK - 1] < 1e-5 || x < 0 || y < 0 || x >= f.cw || y >= f.ch) continue;
-      const i = (y * f.cw + x) * 4;
-      for (let n = 0; n < 4; n++) { f.film.a[i + n] += bank[k + n]; f.film.b[i + n] += bank[k + n + 4]; }
+      for (const [back, share] of [[0, 0.4], [1, 0.3], [2, 0.2], [3, 0.1]]) { // trailing off behind where it stopped
+        const xx = Math.round(x - ux * back), yy = Math.round(y - uy * back);
+        if (xx < 0 || yy < 0 || xx >= f.cw || yy >= f.ch) continue;
+        const i = (yy * f.cw + xx) * 4;
+        for (let n = 0; n < 4; n++) { f.film.a[i + n] += bank[k + n] * share; f.film.b[i + n] += bank[k + n + 4] * share; }
+      }
     }
     bank.fill(0);
     f.film.changed();
@@ -375,6 +380,46 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
     }
     slabFilm.changed();
   };
+  /** The knife drawn over the slab by hand. The blade scrapes up what lies under it, all but a thin smear, and
+   *  carries it along as a bank that mixes as it goes; it combs the smear it leaves into streaks, lets ink out past
+   *  both ends as ridges, and where it is lifted the bank stays as a heap. This is how two inks are worked into each
+   *  other before any rolling. */
+  const BLADE = Math.round(0.05 / TEXEL), blade = { bank: new Float32Array(BLADE * INK), comb: Float32Array.from({ length: BLADE }, (_, j) => (0.5 + Math.random() * 1.3) * (j < 3 || j > BLADE - 4 ? 5 : 1)), ax: -0.5, ay: -0.866 };
+  const scrape = (a: THREE.Vector3, b: THREE.Vector3) => {
+    const f = onSlab, ax = (a.x / f.w + 0.5) * f.cw, ay = (a.z / f.h + 0.5) * f.ch, bx = (b.x / f.w + 0.5) * f.cw, by = (b.z / f.h + 0.5) * f.ch, len = Math.hypot(bx - ax, by - ay);
+    if (len < 0.5) return;
+    const steps = Math.ceil(len * 2), A = slabFilm.a, B = slabFilm.b, bank = blade.bank, LEAVES = 0.22, HOLDS = 70;
+    for (let s = 0; s < steps; s++) {
+      const tx = ax + (bx - ax) * (s + 0.5) / steps, ty = ay + (by - ay) * (s + 0.5) / steps;
+      for (let j = 0; j < BLADE; j++) {
+        const x = Math.round(tx - blade.ax * j - 0.5), y = Math.round(ty - blade.ay * j - 0.5);
+        if (x < 0 || y < 0 || x >= f.cw || y >= f.ch) continue;
+        const at = y * f.cw + x, i = at * 4, k = j * INK, all = B[i + 3] + bank[k + 7];
+        if (all < 1e-5) continue;
+        const stays = Math.min(all, LEAVES * blade.comb[j] + Math.max(0, all - HOLDS)), part = stays / all, rest = 1 - part;
+        for (let n = 0; n < 4; n++) { const ta = A[i + n] + bank[k + n], tb = B[i + n] + bank[k + n + 4]; A[i + n] = ta * part; B[i + n] = tb * part; bank[k + n] = ta * rest; bank[k + n + 4] = tb * rest; }
+        slabFilm.skin[at] = 0;
+      }
+      for (let n = 0; n < INK; n++) { let prev = bank[n]; for (let j = 1; j < BLADE - 1; j++) { const k = j * INK + n, here = bank[k], next = bank[k + INK]; bank[k] = here + 0.2 * (prev + next - 2 * here); prev = here; } } // it works along the blade
+    }
+    tool.at.set(bx, by);
+    slabFilm.changed();
+  };
+  /** The knife comes off the glass: what it carried is left there. */
+  const unload = () => {
+    const bank = blade.bank;
+    for (let j = 0; j < BLADE; j++) {
+      const k = j * INK;
+      if (bank[k + 7] < 1e-5) continue;
+      for (const [dx, dy, share] of [[0, 0, 0.4], [1, 0, 0.15], [-1, 0, 0.15], [0, 1, 0.15], [0, -1, 0.15]]) {
+        const x = Math.round(tool.at.x - blade.ax * j + dx - 0.5), y = Math.round(tool.at.y - blade.ay * j + dy - 0.5);
+        if (x < 0 || y < 0 || x >= SCW || y >= SCH) continue;
+        const i = (y * SCW + x) * 4;
+        for (let n = 0; n < 4; n++) { slabFilm.a[i + n] += bank[k + n] * share; slabFilm.b[i + n] += bank[k + n + 4] * share; }
+      }
+    }
+    bank.fill(0); slabFilm.changed();
+  };
   /* the palette knife that brings ink from a jar to the slab */
   const knife = new THREE.Group(), knifeRest = new THREE.Vector3(-0.66, 0.004, 0.06);
   { const shape = new THREE.Shape(); shape.moveTo(0, -0.004); shape.lineTo(0.075, -0.011); shape.quadraticCurveTo(0.098, 0, 0.075, 0.011); shape.lineTo(0, 0.004); shape.closePath();
@@ -385,6 +430,15 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
   const knifeInk = new THREE.Mesh(new THREE.SphereGeometry(0.011, 14, 10), new THREE.MeshPhysicalMaterial({ roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.08 }));
   knifeInk.scale.set(1.5, 0.5, 0.9); knifeInk.position.set(0.07, 0.004, 0); knifeInk.visible = false; knife.add(knifeInk);
   let knifeBusy = false;
+  const knifeAt = new THREE.Vector3(S.x + 0.06, 0.03, S.z + 0.07), YAW = Math.atan2(-blade.ay, blade.ax); // where the tip is while it is in the hand
+  game.ticks.push((dt) => {
+    if (tool.kind !== "knife" || knifeBusy) return false;
+    const tip = new THREE.Vector3(knifeAt.x, tool.held ? 0.008 : 0.03, knifeAt.z), want = new THREE.Vector3(tip.x - Math.cos(YAW) * 0.085, tip.y + Math.sin(0.3) * 0.085, tip.z + Math.sin(YAW) * 0.085);
+    knife.rotation.set(0, YAW, -0.3);
+    if (knife.position.distanceTo(want) < 0.0005) return false;
+    knife.position.lerp(want, 1 - Math.pow(0.0001, dt)); return true;
+  });
+  game.grips.unshift({ obj: knife, on: () => tool.kind === "knife" && !knifeBusy && game.station === station && q.step === "ink", at: [-0.05, 0.004, 0], dir: [1, 0, 0], hold: "light" });
   game.grips.unshift({ obj: knife, on: () => knifeBusy && game.station === station, at: [-0.05, 0.004, 0], dir: [1, 0, 0], hold: "light", left: true });
   const waiting: (() => void)[] = []; // asked for while the knife was still out
   /** Takes a knife-load from a jar and wipes it off on the slab. */
@@ -428,13 +482,22 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
         if (type === "down") {
           const o = inside ? [...laid].reverse().find((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.item.size * 0.38) : undefined;
           if (o) { q.drag = o; return true; }
-          if (inside || onGlass) { tool.held = true; tool.on = onGlass ? onSlab : onPlateInk; tool.last = (onGlass ? sp : p).clone(); return true; }
+          if (tool.kind === "knife") { if (onGlass && !knifeBusy) { tool.held = true; tool.on = onSlab; tool.last = sp.clone(); tool.at.set((sp.x / SW + 0.5) * SCW, (sp.z / SH + 0.5) * SCH); } return true; }
+          if (inside || onGlass) { tool.held = true; tool.run = 0; tool.on = onGlass ? onSlab : onPlateInk; tool.last = (onGlass ? sp : p).clone(); return true; }
           return;
         }
         if (q.drag) {
           if (type === "move") { q.drag.x = p.x; q.drag.z = p.z; q.drag.mesh.position.x = p.x; q.drag.mesh.position.z = p.z; }
           if (type === "up") { if (Math.abs(p.x) > pw / 2 + 0.02 || Math.abs(p.z) > ph / 2 + 0.02) { laid.splice(laid.indexOf(q.drag), 1); q.drag.mesh.removeFromParent(); } q.drag = null; refresh(); }
           return;
+        }
+        if (tool.kind === "knife") {
+          if (!tool.held || !tool.last) return true;
+          if (type === "up") { unload(); tool.held = false; tool.last = null; hiss("roll", 0); q.slab = cover(onSlab); refresh(); game.wake(); return true; }
+          if (sp.distanceTo(tool.last) > 0.002) { scrape(tool.last, sp); hiss("roll", 0.025, 420, 1.4); tool.last.copy(sp); }
+          knifeAt.set(S.x + sp.x, 0.012, S.z + sp.z);
+          game.wake();
+          return true;
         }
         if (tool.held && tool.last && tool.on) {
           const at = tool.on === onSlab ? sp : p, base = tool.on === onSlab ? S : P, top = tool.on === onSlab ? 0.007 : thick;
@@ -465,6 +528,7 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
           cloth.position.set(P.x + (-0.5 + (k < 0.5 ? e : 1 - back)) * (pw + 0.1), thick + 0.012, P.z + (k < 0.5 ? -0.25 : 0.25) * ph);
         }, () => { cloth.visible = false; thin(onPlateInk, 0); for (const o of laid.splice(0)) o.mesh.removeFromParent(); q.inked = 0; q.dirty = false; tool.colour = null; cleanRoller(); tool.to.copy(rest); refresh(); });
       }
+      if (id === "knife") { if (tool.kind === "knife") { tool.kind = "roller"; knife.position.copy(knifeRest); knife.rotation.set(0, 0.5, 0); } else { tool.kind = "knife"; tool.to.copy(rest); lean(true); } tool.held = false; tool.last = null; refresh(); game.wake(); }
       if (id === "slab") { lean(false); thin(onSlab, 0); q.slab = 0; sfx.cloth(); refresh(); }
       if (id === "mist" && q.sheet && q.damp === 0) { // a fine spray, then a moment for it to sink in
         sfx.splash(0.4); hiss("mist", 0.05, 5200, 0.5);
@@ -485,7 +549,7 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
       if (id === "take" && q.sheet) { q.carrying = true; sfx.paper(); game.carry(q.sheet); game.setHud({ objective: "Lay the print on the drying rack" }); game.stepBack(); }
     },
   };
-  jars.forEach((jar, i) => game.add({ obj: jar, reach: 2.2, label: () => (here() && q.step === "ink" ? "Put some of this ink on the slab" : null), use: () => dab(colours[i], jar, () => { sfx.plop(); q.slab = cover(onSlab); tool.colour = colours[i]; if (q.inked < 0.12) lean(true); refresh(); }) }));
+  jars.forEach((jar, i) => game.add({ obj: jar, reach: 2.2, label: () => (here() && q.step === "ink" ? "Put some of this ink on the slab" : null), use: () => { if (tool.kind === "knife") { tool.kind = "roller"; tool.held = false; } dab(colours[i], jar, () => { sfx.plop(); q.slab = cover(onSlab); tool.colour = colours[i]; if (q.inked < 0.12) lean(true); refresh(); }); } }));
   game.ticks.push((dt) => { if (br.g.position.distanceTo(tool.to) < 0.0005) return false; br.g.position.lerp(tool.to, 1 - Math.pow(0.0002, dt)); return true; });
   const aim = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, at.d), new THREE.MeshBasicMaterial());
   aim.visible = false; aim.position.set(-0.1, 0.03, 0);

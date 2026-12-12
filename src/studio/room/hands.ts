@@ -21,18 +21,35 @@ export async function loadHand(game: Game, grips: Grip[]) { arm(game, grips, fal
 function arm(game: Game, grips: Grip[], left: boolean) {
   const side = left ? -1 : 1;
   const L1 = 0.27, L2 = 0.235; // shoulder to elbow, elbow to wrist, of someone 1.65 m tall
-  const arm = new THREE.Group(), glove = buildGlove(left), cloth = CLOTH(), seat = new THREE.Vector3();
-  const upper = sleeve(0.058, 0.05, cloth), fore = sleeve(0.049, 0.036, cloth), elbow = new THREE.Mesh(new THREE.SphereGeometry(0.0495, 18, 12), cloth);
-  const cuff = sleeve(0.037, 0.034, new THREE.MeshStandardMaterial({ color: "#e9e5dd", roughness: 1, side: THREE.DoubleSide })); // the ribbed end of the sleeve
-  elbow.frustumCulled = false;
-  arm.add(upper.mesh, fore.mesh, elbow, cuff.mesh, glove.group);
+  const arm = new THREE.Group(), glove = buildGlove(left), seat = new THREE.Vector3();
+  // The sleeve: one tube from past the shoulder, round the elbow, to the wrist, where it turns to meet the hand.
+  const RINGS = 26, AROUND = 14, tube = new THREE.BufferGeometry(), tubeAt = new Float32Array(RINGS * AROUND * 3), index: number[] = [];
+  for (let i = 0; i < RINGS - 1; i++) for (let j = 0; j < AROUND; j++) { const a = i * AROUND + j, b = i * AROUND + (j + 1) % AROUND, c = a + AROUND, e = b + AROUND; index.push(a, c, b, b, c, e); }
+  tube.setAttribute("position", new THREE.BufferAttribute(tubeAt, 3)); tube.setIndex(index);
+  const cloth2 = new THREE.MeshStandardMaterial({ color: "#f2efe9", roughness: 0.96, side: THREE.DoubleSide });
+  const sleeveMesh = new THREE.Mesh(tube, cloth2); sleeveMesh.frustumCulled = false;
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(), new THREE.Vector3(1, 0, 0), new THREE.Vector3(2, 0, 0), new THREE.Vector3(3, 0, 0), new THREE.Vector3(4, 0, 0)], false, "centripetal");
+  const girth = (t: number) => (t < 0.5 ? 0.058 - 0.014 * (t / 0.5) : t < 0.93 ? 0.044 - 0.009 * ((t - 0.5) / 0.43) : 0.035 + 0.002 * Math.sin((t - 0.93) / 0.07 * Math.PI)) * (1 + 0.035 * Math.sin(t * 61) * (t > 0.3 && t < 0.92 ? 1 : 0)); // a little bunched along the forearm
+  const cp = new THREE.Vector3(), ct = new THREE.Vector3(), cn = new THREE.Vector3(1, 0, 0), cb = new THREE.Vector3();
+  const drape = (far: THREE.Vector3, sh: THREE.Vector3, el: THREE.Vector3, pre: THREE.Vector3, wr: THREE.Vector3) => {
+    curve.points[0].copy(far); curve.points[1].copy(sh); curve.points[2].copy(el); curve.points[3].copy(pre); curve.points[4].copy(wr);
+    curve.getTangent(0, ct); cn.set(0, 1, 0).addScaledVector(ct, -ct.y).normalize();
+    for (let i = 0; i < RINGS; i++) {
+      const t = i / (RINGS - 1); curve.getPoint(t, cp); curve.getTangent(t, ct);
+      cn.addScaledVector(ct, -cn.dot(ct)).normalize(); cb.crossVectors(ct, cn); // carried along the tube, so that it does not twist
+      const rad = girth(t);
+      for (let j = 0; j < AROUND; j++) { const a = j / AROUND * Math.PI * 2, k = (i * AROUND + j) * 3, c = Math.cos(a) * rad, d2 = Math.sin(a) * rad; tubeAt[k] = cp.x + cn.x * c + cb.x * d2; tubeAt[k + 1] = cp.y + cn.y * c + cb.y * d2; tubeAt[k + 2] = cp.z + cn.z * c + cb.z * d2; }
+    }
+    tube.attributes.position.needsUpdate = true; tube.computeVertexNormals();
+  };
+  arm.add(sleeveMesh, glove.group);
   arm.visible = false;
   game.scene.add(arm);
   let held: Hold | null = null;
   const take = (h: Hold) => { if (held !== h) { held = h; seat.copy(glove.hold(h)); } };
   take("fist");
 
-  const X = new THREE.Vector3(), Y = new THREE.Vector3(), Zv = new THREE.Vector3(), p = new THREE.Vector3(), S = new THREE.Vector3(), W = new THREE.Vector3(), E = new THREE.Vector3(), n = new THREE.Vector3(), d = new THREE.Vector3(), far = new THREE.Vector3(), c = new THREE.Vector3();
+  const X = new THREE.Vector3(), Y = new THREE.Vector3(), p = new THREE.Vector3(), S = new THREE.Vector3(), W = new THREE.Vector3(), E = new THREE.Vector3(), n = new THREE.Vector3(), d = new THREE.Vector3(), far = new THREE.Vector3(), c = new THREE.Vector3();
   const T = new THREE.Matrix4(), q = new THREE.Quaternion(), tw = new THREE.Quaternion(), axisX = new THREE.Vector3(1, 0, 0);
   const palmSide = Number(new URLSearchParams(location.search).get("palm") ?? 1);
   // The shoulder belongs to the body, not to the eyes: below them, to the right, and behind, whichever way they look.
@@ -44,6 +61,8 @@ function arm(game: Game, grips: Grip[], left: boolean) {
     fwd.normalize(); right.crossVectors(fwd, up);
     S.copy(game.camera.position).addScaledVector(right, 0.19 * side).addScaledVector(up, -0.21).addScaledVector(fwd, -0.2);
   };
+  const F = new THREE.Vector3(), hx = new THREE.Vector3(), hy = new THREE.Vector3(), hz = new THREE.Vector3(), gx = new THREE.Vector3(), gy = new THREE.Vector3(), E2 = new THREE.Vector3(), SLANT = 0.8;
+  let swing = 0.75;
   const hide = () => { if (arm.visible) { arm.visible = false; return true; } return false; };
   game.ticks.push(() => {
     const g = grips.find((x) => !!x.left === left && x.on()), obj = g ? (typeof g.obj === "function" ? g.obj() : g.obj) : null;
@@ -58,29 +77,51 @@ function arm(game: Game, grips: Grip[], left: boolean) {
     Y.copy(p).sub(S).normalize();
     const most = (L1 + L2) * 0.985;
     let out = false;
-    for (let pass = 0; pass < 3; pass++) {
-      if (Math.abs(X.dot(Y)) > 0.92) Y.copy(right).multiplyScalar(-0.5 * side).addScaledVector(up, -0.3).addScaledVector(fwd, 0.8); // a handle that points along the arm is held from the side
-      Y.addScaledVector(X, -X.dot(Y)).normalize();
-      Zv.crossVectors(X, Y);
-      if (pass === 0 && Zv.y * palmSide > 0) { X.negate(); Zv.negate(); } // of the two ways round a handle, the hand comes over it, not under
-      q.setFromRotationMatrix(T.makeBasis(X, Y, Zv)).multiply(tw.setFromAxisAngle(axisX, g.turn ?? 0)); // the glove's axes: the handle, the fingers, out of the palm
-      W.copy(seat).applyQuaternion(q).negate().add(p); // the wrist, with the handle seated in the hand
-      shoulder();
-      let reach = W.distanceTo(S);
-      if (reach > most + 0.32) out = true; // farther than leaning will bring it: no hand rather than a rubber one
-      if (reach > most) { S.sub(W).setLength(most).add(W); reach = most; } // the shoulder leans in rather than the arm stretching
-      d.copy(W).sub(S).normalize();
+    /** Where the elbow is for a given swing of it (0 hangs straight down, a quarter turn sticks straight out). */
+    const elbowAt = (swing: number, to: THREE.Vector3) => {
+      d.copy(W).sub(S); const reach = Math.min(most, d.length()); d.normalize();
       const along = (L1 * L1 - L2 * L2 + reach * reach) / (2 * reach), bend = Math.sqrt(Math.max(0, L1 * L1 - along * along));
-      n.copy(right).multiplyScalar(0.75 * side).addScaledVector(up, -0.65); // elbows hang down and out
+      n.copy(up).multiplyScalar(-Math.cos(swing)).addScaledVector(right, Math.sin(swing) * side);
       n.addScaledVector(d, -n.dot(d)).normalize();
-      E.copy(S).addScaledVector(d, along).addScaledVector(n, bend);
-      Y.copy(W).sub(E).normalize();
+      return to.copy(S).addScaledVector(d, along).addScaledVector(n, bend);
+    };
+    /** The hand on the handle for a forearm coming from `from`: across the palm if it can be, slanted across it when
+     *  handle and forearm run the same way, as a hammer is held. Gives how far the wrist is then bent. */
+    const grasp = (from: THREE.Vector3, write: boolean) => {
+      F.copy(p).sub(from).normalize();
+      hx.copy(X); if (hx.dot(F) < 0 && !write) hx.negate();
+      hy.copy(F).addScaledVector(hx, -hx.dot(F));
+      if (hy.lengthSq() < 0.006) hy.copy(right).multiplyScalar(-0.5 * side).addScaledVector(up, -0.3).addScaledVector(fwd, 0.8).addScaledVector(hx, -hx.dot(hy)); // handle and forearm in one line: held from the side
+      hy.normalize(); hz.crossVectors(hx, hy);
+      const slant = Math.max(-SLANT, Math.min(SLANT, Math.PI / 2 - Math.acos(Math.max(-1, Math.min(1, hx.dot(F))))));
+      gx.copy(hx).multiplyScalar(Math.cos(slant)).addScaledVector(hy, -Math.sin(slant)); gy.copy(hx).multiplyScalar(Math.sin(slant)).addScaledVector(hy, Math.cos(slant));
+      if (write) q.setFromRotationMatrix(T.makeBasis(gx, gy, hz)).multiply(tw.setFromAxisAngle(axisX, g.turn ?? 0));
+      return Math.acos(Math.max(-1, Math.min(1, gy.dot(F))));
+    };
+    for (let pass = 0; pass < 4; pass++) {
+      shoulder();
+      if (pass === 0) { // of the two ways round a handle, the hand comes over it, not under
+        E.copy(S); grasp(E, false);
+        if (hz.y * palmSide > 0) X.negate();
+      }
+      grasp(pass === 0 ? S : E, true);
+      W.copy(seat).applyQuaternion(q).negate().add(p); // the wrist, with the handle seated in the hand
+      const reach = W.distanceTo(S);
+      if (reach > most + 0.6) out = true; // farther than leaning will bring it: no hand rather than a rubber one
+      if (reach > most) S.sub(W).setLength(most).add(W); // the shoulder leans in rather than the arm stretching
+      // the elbow goes where the wrist is bent least, without flapping far from where it hangs
+      let best = swing, least = Infinity;
+      for (const s of [swing - 0.35, swing, swing + 0.35]) { if (s < 0.2 || s > 1.75) continue; const cost = grasp(elbowAt(s, E2), false) + 0.3 * Math.abs(s - 0.75); if (cost < least) { least = cost; best = s; } }
+      swing += (best - swing) * (arm.visible ? 0.12 : 1) / 4;
+      elbowAt(swing, E);
     }
+    grasp(E, true); W.copy(seat).applyQuaternion(q).negate().add(p);
     if (out) return hide();
     glove.group.position.copy(W); glove.group.quaternion.copy(q);
-    far.copy(S).addScaledVector(d.copy(S).sub(E).normalize(), 0.3); // the upper sleeve runs on past the shoulder, out of sight
-    upper.lay(far, E); fore.lay(E, c.copy(W).addScaledVector(d.copy(E).sub(W).normalize(), 0.012)); elbow.position.copy(E);
-    cuff.lay(c.copy(W).addScaledVector(d, 0.04), far.copy(W).addScaledVector(d, 0.004));
+    d.copy(S).sub(E).normalize(); far.copy(S).addScaledVector(d, 0.3); // the sleeve runs on past the shoulder, out of sight
+    gy.set(0, 1, 0).applyQuaternion(q); F.copy(W).sub(E).normalize();
+    c.copy(W).addScaledVector(F.multiplyScalar(0.6).addScaledVector(gy, 0.4).normalize(), -0.07); // the cuff turns to meet the hand
+    drape(far, S, E, c, W);
     arm.visible = true;
     return false;
   });

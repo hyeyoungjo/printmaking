@@ -16,6 +16,13 @@ const shot = async (n: string) => { await wait(350); await p.screenshot({ path: 
 await act(KIND === 'plexi' ? 'Ink the plexiglass plate' : 'Ink the gel plate'); await wait(1600);
 await act('on the slab', Number(process.env.A ?? 6)); await wait(700); await shot('1-knife'); await wait(1100);
 await act('on the slab', Number(process.env.B ?? 1)); await wait(1800); await shot('2-two');
+const action = (id: string) => p.evaluate(`__studio.station.action(${JSON.stringify(id)})`);
+if (process.env.KNIFE) { // work the two inks together with the knife first
+  await action('knife'); await wait(700);
+  const k = (() => { let q = 3; return () => (q = (q * 16807) % 2147483647) / 2147483647; })();
+  for (let i = 0; i < Number(process.env.KNIFE); i++) { const x = -0.06 + k() * 0.12, z = -0.05 + k() * 0.1; await drag(i % 2 ? [await on('S', x + 0.07, z), await on('S', x - 0.06, z + 0.03)] : [await on('S', x - 0.07, z + 0.02), await on('S', x + 0.06, z - 0.02)], 500); if (i === 1) await shot('2b-knife'); }
+  await shot('2c-knifed'); await action('knife'); await wait(500);
+}
 const rows = [-0.07, 0.0, 0.07, -0.035, 0.035];
 for (const z of rows.slice(0, 2)) await drag([await on('S', -0.14, z), await on('S', 0.14, z), await on('S', -0.14, z)], 700);
 await shot('3-first-passes');

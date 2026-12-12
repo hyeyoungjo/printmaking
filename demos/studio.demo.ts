@@ -117,6 +117,11 @@ await record('studio', async (d) => {
   const rnd = (() => { let q = 7; return () => (q = (q * 16807) % 2147483647) / 2147483647; })();
   const rollOut = async (n: number, ms: number) => { for (let k = 0; k < n; k++) { const z = -0.08 + rnd() * 0.16, x = -0.1 + rnd() * 0.2, tall = k % 3 === 2; await drag(tall ? [await on('plexi', 'S', x, -0.1), await on('plexi', 'S', x + 0.03, 0.1), await on('plexi', 'S', x, -0.1)] : [await on('plexi', 'S', -0.14, z), await on('plexi', 'S', 0.14, z + 0.02), await on('plexi', 'S', -0.14, z)], ms); } };
   await say('A monotype is a one-of-a-kind print, made by pressing ink from a plate onto paper.', 'A palette knife takes ink from a jar and wipes it onto the glass slab.', async () => { await act('on the slab', 6); await wait(1700); await act('on the slab', 1); await wait(2400); });
+  await action('knife'); await wait(800);
+  const kr = (() => { let q = 3; return () => (q = (q * 16807) % 2147483647) / 2147483647; })();
+  const knifing = async (n: number, ms: number) => { for (let i = 0; i < n; i++) { const x = -0.06 + kr() * 0.12, z = -0.05 + kr() * 0.1; await drag(i % 2 ? [await on('plexi', 'S', x + 0.07, z), await on('plexi', 'S', x - 0.06, z + 0.03)] : [await on('plexi', 'S', x - 0.07, z + 0.02), await on('plexi', 'S', x + 0.06, z - 0.02)], ms); } };
+  await say('Mix them together with a knife.', 'The palette knife in hand scrapes the blue and the yellow into each other in streaks.', () => knifing(4, 650));
+  await d.cutStart(); await knifing(3, 300); await action('knife'); await wait(600); d.cutEnd();
   await say('Roll out your ink on glass.', 'Close over the slab: the roller picks the ink up and lays it down again in a pebbled skin. Then a few seconds with no words while blue and yellow streak, marble and turn green.', () => rollOut(4, 800));
   if (!BOARD) await rollOut(4, 600);
   await d.cutStart();
