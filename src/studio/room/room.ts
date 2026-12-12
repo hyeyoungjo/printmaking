@@ -5,7 +5,7 @@ import type { Rect, World } from "../world";
 import { shadeFilm, type Block } from "./ao";
 import { INKS, TOP, bottle, counter, drawers, jar, lamp, laptop, pump, rack, sink, stool, table, towelRoll, towels } from "./furniture";
 import { Kit } from "./kit";
-import { materials } from "./materials";
+import { materials, type Mats } from "./materials";
 import { mirror } from "./mirror";
 import { stand } from "./models";
 import { Movers } from "./movers";
@@ -22,13 +22,17 @@ export interface Room extends World {
   ready: Promise<void>; // the model files
   /** Makes the drawers, doors and the press answer to a click. */
   use: (game: Game) => void;
+  movers: Movers;
+  m: Mats;
+  /** The middle of an item's top, and which way it faces. */
+  spot: (id: string) => { x: number; z: number; ry: number; w: number; d: number };
 }
 const T = 0.12, H = SIZE.h;
 
 export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   const scene = new THREE.Scene();
   const m = materials(), k = new Kit(), movers = new Movers(m), solids: Rect[] = [];
-  scene.background = new THREE.Color("#4f8ad2"); // the sky above the view
+  scene.background = new THREE.Color("#3f7fd0"); // the sky above the view
   renderer.toneMapping = THREE.NeutralToneMapping; // keeps whites white and inks their own color
   renderer.toneMappingExposure = 1;
   const add = <O extends THREE.Object3D>(o: O) => { scene.add(o); return o; };
@@ -80,10 +84,10 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   for (let i = 0; i <= n; i++) k.box(0.07, wh, 0.05, m.paintedSteel, X1 + 0.05, wy, w0 + ((w1 - w0) / n) * i);
   for (const y of [WINDOWS.sill, WINDOWS.top]) k.box(0.07, 0.05, w1 - w0 + 0.05, m.paintedSteel, X1 + 0.05, y, (w0 + w1) / 2);
   k.box(0.2, 0.03, w1 - w0 + 0.1, m.birch, X1 - 0.03, WINDOWS.sill + 0.015, (w0 + w1) / 2);
-  // The view: the user's own photograph of the Flatirons, when it is there; a painted one otherwise.
+  // The view: a picture of the Flatirons from the meadow, when the file is there; a painted one otherwise.
   const outside = (far: THREE.Mesh, away: number) => { far.position.x = X1 + away; far.position.z = (w0 + w1) / 2; return add(far); };
   const painted = outside(flatirons(), 15);
-  const view = new Promise<void>((done) => new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}studio-props/outside.jpg`, (t) => { scene.remove(painted); outside(photoView(t, 40, 0.25, 1.5), 24); done(); }, undefined, () => done()));
+  const view = new Promise<void>((done) => new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}studio-props/outside.jpg`, (t) => { scene.remove(painted); outside(photoView(t, 34, 0.7, 1.5), 24); done(); }, undefined, () => done()));
 
   /* furniture */
   const blocks: Block[] = [];
@@ -281,7 +285,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   const old = { wood: m.birch, woodDark: m.plinth, steel: m.steel, white: m.white, black: m.black, glass: m.glass, cork: m.birch, enamel: m.paintedSteel };
   return {
     scene, solids, floors, mats: old, sun, blind: new THREE.Object3D(), clock: { minute: new THREE.Object3D(), hour: new THREE.Object3D() }, apron: new THREE.Group(),
-    table: () => new THREE.Group(), named: (at, from) => at.z > Z1 === from.z > Z1 && Math.hypot(at.x - from.x, at.z - from.z) < 3.2, relight: () => { renderer.shadowMap.needsUpdate = true; }, tick, ready: Promise.all(models).then(reflect), use: (g) => uses.forEach((f) => f(g)),
+    table: () => new THREE.Group(), named: (at, from) => at.z > Z1 === from.z > Z1 && Math.hypot(at.x - from.x, at.z - from.z) < 3.2, relight: () => { renderer.shadowMap.needsUpdate = true; }, tick, ready: Promise.all(models).then(reflect), use: (g) => uses.forEach((f) => f(g)), movers, m, spot,
   };
 }
 

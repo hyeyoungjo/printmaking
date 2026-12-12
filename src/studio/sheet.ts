@@ -8,6 +8,16 @@ let passes: { brush: ReturnType<typeof brushPass>; settle: ReturnType<typeof set
 let bump: THREE.Texture | null = null;
 const PAPER = new THREE.Color("#f4f1e6");
 
+/** Distance in from a torn edge, in meters; below zero is where the fibers have come away. */
+export const DECKLE_GLSL = /* glsl */ `
+float deckle(vec2 uv, vec2 size) {
+  vec2 p = uv * size;
+  float d = min(min(p.x, size.x - p.x), min(p.y, size.y - p.y));
+  float fine = fract(sin(dot(floor(p * 900.0), vec2(12.9898, 78.233))) * 43758.5453);
+  float slow = sin(p.x * 170.0 + sin(p.y * 61.0) * 2.0) * sin(p.y * 210.0 + sin(p.x * 47.0) * 2.0) * 0.5 + 0.5;
+  return d - (0.0006 + 0.0024 * slow + 0.0012 * fine);
+}`;
+
 export type Stage = "blank" | "coated" | "dry" | "exposed" | "washed" | "done";
 
 export class Sheet {
@@ -22,7 +32,8 @@ export class Sheet {
   private tick = 0;
   private r: THREE.WebGLRenderer;
 
-  constructor(r: THREE.WebGLRenderer, aspect: number) {
+  /** `deckle`: the soft uneven edge of paper that was torn, not cut. */
+  constructor(r: THREE.WebGLRenderer, aspect: number, deckle = false) {
     this.r = r;
     const long = 0.27, fw = aspect >= 1 ? long : long * aspect, fh = aspect >= 1 ? long / aspect : long, m = 0.028;
     this.w = fw + m * 2;
@@ -37,8 +48,8 @@ export class Sheet {
       s.uniforms.uOx = this.look.ox;
       s.uniforms.uOver = this.look.over;
       s.fragmentShader = s.fragmentShader
-        .replace("#include <common>", `#include <common>\nuniform float uOx, uOver; float gWet = 0.0;\n${SHEET_GLSL}`)
-        .replace("#include <map_fragment>", "vec4 st = texture2D(map, vMapUv); if (gl_FrontFacing) { gWet = st.g; diffuseColor.rgb *= sheetTint(st, uOx, uOver) * (1.0 - 0.12 * gWet); }")
+        .replace("#include <common>", `#include <common>\nuniform float uOx, uOver; float gWet = 0.0;\n${SHEET_GLSL}\n${DECKLE_GLSL}`)
+        .replace("#include <map_fragment>", (deckle ? `if (deckle(vMapUv, vec2(${this.w.toFixed(4)}, ${this.h.toFixed(4)})) < 0.0) discard;\n` : "") + "vec4 st = texture2D(map, vMapUv); if (gl_FrontFacing) { gWet = st.g; diffuseColor.rgb *= sheetTint(st, uOx, uOver) * (1.0 - 0.12 * gWet); }")
         .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.5, gWet * 0.7);");
     };
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(this.w, this.h), mat);

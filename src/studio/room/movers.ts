@@ -7,7 +7,7 @@ import type { Game } from "../game";
 import type { Mats } from "./materials";
 
 interface Part { mat: keyof Mats; key: string; make: () => THREE.BufferGeometry; local: THREE.Matrix4 }
-interface Mover { base: THREE.Matrix4; parts: Part[]; ids: [THREE.BatchedMesh, number][]; kind: "drawer" | "door" | "shelf"; stack?: Mover[]; hinge: number; reach: number; size: [number, number]; open: number; proxy: THREE.Mesh; busy: boolean }
+export interface Mover { base: THREE.Matrix4; parts: Part[]; ids: [THREE.BatchedMesh, number][]; kind: "drawer" | "door" | "shelf"; stack?: Mover[]; hinge: number; reach: number; size: [number, number]; open: number; proxy: THREE.Mesh; busy: boolean }
 
 const at = (x: number, y: number, z: number, rz = 0) => new THREE.Matrix4().makeRotationZ(rz).setPosition(x, y, z);
 const handle = () => {
@@ -89,6 +89,18 @@ export class Movers {
         game.tween(0.5 + late, (k) => { const q = Math.max(0, (k * (0.5 + late) - late) / 0.5); this.set(y, from + (to - from) * (1 - (1 - q) ** 3)); }, () => { y.busy = false; game.world.relight(); game.wake(); });
       }
     } });
+  }
+  /** The drawer or door whose front is nearest a point of the room. */
+  nearest(kind: Mover["kind"], to: THREE.Vector3) {
+    let best: Mover | null = null, d = Infinity;
+    for (const x of this.list) if (x.kind === kind) { const q = x.proxy.position.distanceTo(to); if (q < d) { d = q; best = x; } }
+    return best!;
+  }
+  /** Opens or closes one without a click. */
+  slide(x: Mover, to: number, game: Game, done?: () => void) {
+    const from = x.open;
+    sfx.drawer();
+    game.tween(0.5, (k) => this.set(x, from + (to - from) * (1 - (1 - k) ** 3)), () => { game.world.relight(); done?.(); });
   }
   get count() { return this.list.length; }
 }

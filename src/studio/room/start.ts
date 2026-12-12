@@ -1,23 +1,28 @@
 // The new room on its own: walk around in it before the processes move in.
 import * as THREE from "three";
+import { loadFilms } from "../film";
 import { Game } from "../game";
+import { setupPaper } from "./steps/paper";
 import { EYES, OWN_EYES, loadAvatar } from "./avatar";
 import { ITEMS, wx, wz } from "./plan";
 import { buildRoom, type Room } from "./room";
 
-export function startRoom(canvas: HTMLCanvasElement) {
+export function startRoom(canvas: HTMLCanvasElement, projectId?: string) {
   const game = new Game(canvas, buildRoom), room = game.world as Room;
   game.pos.set(wx(1.05), 0, wz(9.6));
   game.yaw = -0.35;
   game.eye = EYES;
   game.pace = 1.6;
+  game.skin.color.set("#2a2b2d"); // black gloves
+  game.skin.roughness = 0.45;
   game.camera.far = 80; // the view from the windows is far away
   game.camera.updateProjectionMatrix();
   game.camera.layers.enable(OWN_EYES);
   game.ticks.push((dt) => room.tick(dt, game.pos));
   room.use(game);
+  const process = loadFilms(projectId).then((films) => setupPaper(game, room, films));
   // No names floating over things: the room should say what it is by how it looks.
-  const ready = Promise.all([room.ready, loadAvatar().then((me) => {
+  const ready = Promise.all([room.ready, process, loadAvatar().then((me) => {
     if (!me) return;
     me.group.position.z = 0.17; // the eyes are in front of the neck
     game.body.add(me.group);

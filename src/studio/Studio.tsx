@@ -23,7 +23,7 @@ export default function Studio({ projectId }: { projectId?: string }) {
   useEffect(() => {
     let g: Game;
     try {
-      const s = import.meta.env.DEV && location.search.includes("room") ? startRoom(canvas.current!) : startStudio(canvas.current!, projectId); // ?room: the new room, until the processes have moved in
+      const s = import.meta.env.DEV && location.search.includes("room") ? startRoom(canvas.current!, projectId) : startStudio(canvas.current!, projectId); // ?room: the new room, until the processes have moved in
       g = s.game;
       s.ready.then(() => setReady(true), () => setFailed(true));
     } catch {
