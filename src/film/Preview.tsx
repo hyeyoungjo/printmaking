@@ -1,16 +1,17 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Konva from "konva";
 import { Group, Layer, Rect, Stage } from "react-konva";
 import { PAPER_MARGIN, makeCyanotypeFilter } from "./cyanotype";
 import FilmImage from "./FilmImage";
 import { PT_PER_IN, type PhotoLayer, type PrintLook } from "./types";
+import Loupe, { LOUPE } from "./Loupe";
 import Squeegee from "./Squeegee";
 import { useSqueegee } from "./useSqueegee";
-import { useSettled, useViewport, type SharedFit, type ZoomState } from "./useViewport";
+import { useSettled, useViewport, type Link, type ZoomState } from "./useViewport";
 import { filmFilter, halftoneVisible, makePrintFilter, type Processed } from "./processing";
 
 /** Read-only picture of the workbench as film (no `print`), or as the print that film makes. */
-export default function Preview({ layers, processed, print, background, sheetW, sheetH, zoom, fit, squeegee = false }: {
+export default function Preview({ layers, processed, print, background, sheetW, sheetH, zoom, link, squeegee = false }: {
   layers: PhotoLayer[];
   processed: Record<string, Processed>;
   print?: PrintLook;
@@ -18,14 +19,14 @@ export default function Preview({ layers, processed, print, background, sheetW, 
   sheetW: number;
   sheetH: number;
   zoom: ZoomState;
-  fit: SharedFit; // film and print touch when exposed, so both are shown at one size
+  link: Omit<Link, "inset">; // film and print touch when exposed, so both show the same spot at the same size
   squeegee?: boolean; // pull the ink across, for screen print
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const group = useRef<Konva.Group>(null);
   // The paper is a little larger than the film. On a cyanotype the brushed edge of the coating shows there.
   const cyan = print?.process === "cyanotype", m = print ? PAPER_MARGIN : 0, paperW = sheetW + m * 2, paperH = sheetH + m * 2;
-  const view = useViewport(wrap, paperW, paperH, cyan ? 14 : 22, zoom, fit);
+  const view = useViewport(wrap, paperW, paperH, cyan ? 14 : 22, zoom, { ...link, inset: m });
   const { scale } = view, x = view.x + m * scale, y = view.y + m * scale;
   const squeegeeState = useSqueegee(squeegee && print ? print.inkColor : null);
   const { pulled, wet } = squeegeeState;
@@ -53,6 +54,20 @@ export default function Preview({ layers, processed, print, background, sheetW, 
     };
   }, [layers, processed, background, filter, quick, m, paperW, paperH, pixelRatio]);
 
+  // Until the pointer is over the sheet, the loupe looks at the middle of the front photo that has dots.
+  const [over, setOver] = useState<{ x: number; y: number } | null>(null);
+  const dotted = layers.findLast((l) => l.visible && l.look.tones.tone === "halftone");
+  const turn = ((dotted?.rotation ?? 0) * Math.PI) / 180, hx = (dotted?.width ?? 0) * 0.5, hy = (dotted?.height ?? 0) * 0.42;
+  const look = over ?? { x: (dotted?.x ?? 0) + hx * Math.cos(turn) - hy * Math.sin(turn), y: (dotted?.y ?? 0) + hx * Math.sin(turn) + hy * Math.cos(turn) };
+  // The glass lies beside the sheet, over its corner when there is no room.
+  const half = LOUPE / 2 + 6;
+  const glass = { x: Math.max(half, Math.min(view.size.w - half, view.x + paperW * scale + half + 10)), y: Math.max(half, view.size.h - half) };
+  const hover = (e: React.PointerEvent) => {
+    if (dotsShown || e.pointerType === "touch") return;
+    const r = wrap.current!.getBoundingClientRect(), px = (e.clientX - r.left - x) / scale, py = (e.clientY - r.top - y) / scale;
+    setOver(px >= 0 && py >= 0 && px <= sheetW && py <= sheetH ? { x: px, y: py } : null);
+  };
+
   // The preview has nothing to edit, so dragging moves around in it.
   const pan = (e: React.PointerEvent) => {
     if (e.pointerType === "touch") return; // touch already scrolls
@@ -64,7 +79,7 @@ export default function Preview({ layers, processed, print, background, sheetW, 
 
   return (
     <div className="preview-view">
-      <div ref={wrap} className={`preview-wrap ${zoom.zoom === "fit" ? "" : "pan"}`} onScroll={view.onScroll} onPointerDown={pan}>
+      <div ref={wrap} className={`preview-wrap ${zoom.zoom === "fit" ? "" : "pan"}`} onScroll={view.onScroll} onPointerDown={pan} onPointerMove={hover} onPointerLeave={() => setOver(null)}>
         <div style={view.full}>
         <div className="view" style={{ width: view.size.w, height: view.size.h }}>
         <Stage width={view.size.w} height={view.size.h} listening={false}>
@@ -94,11 +109,14 @@ export default function Preview({ layers, processed, print, background, sheetW, 
             return <g key={f} transform={`translate(${cx} ${view.y - 11})`}><rect x="-5" width="10" height="28" rx="2" /><path d="M-5 11H5M0 0V28" /></g>;
           })}
         </svg>}
+        {print && !dotsShown && pulled >= 1 && (
+          <Loupe layers={layers} processed={processed} print={wet ? { ...print, inkColor: wet } : print}
+            at={look} scale={scale} spot={{ x: x + look.x * scale, y: y + look.y * scale }} place={glass} />
+        )}
         {print && squeegee && <Squeegee x={view.x} y={view.y} w={paperW * scale} h={paperH * scale} ink={print.inkColor} s={squeegeeState} />}
         </div>
         </div>
       </div>
-      {!dotsShown && <p className="hint preview-hint">Zoom in to see the dots.</p>}
     </div>
   );
 }

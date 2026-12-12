@@ -221,7 +221,7 @@ export const halftoneVisible = (look: ToneLook, pxPerIn: number) =>
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
 /** Turns a photo's grays (0 = black, 255 = clear film) into dots, lines or solid black and clear. */
-export function makeToneFilter(look: ToneLook, widthIn: number) {
+export function makeToneFilter(look: ToneLook, widthIn: number, from = { x: 0, y: 0 }) { // from: where this piece starts in the photo, in px
   return function toneFilter(this: unknown, image: ImageData) {
     const { width: w, height: h, data: d } = image;
     const { lpi, angle, shape } = look.halftone;
@@ -235,7 +235,7 @@ export function makeToneFilter(look: ToneLook, widthIn: number) {
         if (look.tone === "threshold") {
           film = film < look.threshold ? 0 : 255;
         } else if (look.tone === "halftone" && cell >= MIN_CELL) {
-          const u = (x * ca + y * sa) / cell, v = (-x * sa + y * ca) / cell;
+          const px = x + from.x, py = y + from.y, u = (px * ca + py * sa) / cell, v = (-px * sa + py * ca) / cell;
           const fu = u - Math.floor(u) - 0.5, fv = v - Math.floor(v) - 0.5;
           const dark = 1 - film / 255;
           const dist = shape === "line" ? Math.abs(fv) : Math.hypot(fu, fv);

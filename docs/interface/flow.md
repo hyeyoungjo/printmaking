@@ -41,6 +41,10 @@ The lines between panels drag to resize them (remembered; double-click resets). 
 - Does: download, or send to the printer.
 - Borrows: Cyanotype Effect (print width, DPI, step wedge).
 
+## Loupe
+- Where the preview is too small to draw halftone dots or lines, a printer's loupe beside the print shows them enlarged. It follows the pointer.
+- Film and print zoom and move together, so both always show the same spot.
+
 ## Adding
 - A photo goes straight onto the sheet. HEIC becomes JPG on the way in, so a project opens in every browser.
 - A video opens **Pick a frame**: scrub, step by one frame, **Use this frame**. Only that frame is kept.

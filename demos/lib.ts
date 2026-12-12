@@ -65,11 +65,6 @@ const overlay = (BAND: number, TOP: number) => `
     #demo-card li small { display: block; font: 400 21px/1.4 "Shantell Sans Variable", system-ui, sans-serif; color: #52525b; }
     /* A spotlight: the part being talked about stays as it is, everything else goes 30% darker */
     #demo-ring { position: fixed; z-index: 2147483642; pointer-events: none; border-radius: 8px; box-shadow: 0 0 0 4000px rgba(0,0,0,.3); display: none; }
-    #demo-tip { position: fixed; z-index: 2147483646; pointer-events: none; display: none; background: #fff; color: #1f2326; border: 2px solid #1f2326;
-      font: 600 17px/1.2 "Shantell Sans Variable", system-ui, sans-serif; padding: 8px 12px; border-radius: 8px; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
-    #demo-tip::after { content: ''; position: absolute; left: var(--ax, 24px); border: 9px solid transparent; }
-    #demo-tip.above::after { top: 100%; border-top-color: #1f2326; }
-    #demo-tip.below::after { bottom: 100%; border-bottom-color: #1f2326; }
     #demo-key { position: fixed; z-index: 2147483646; right: 20px; bottom: 15px; background: #fff; color: #18181b; border: 1px solid #d9d9dd;
       font: 600 14px system-ui; padding: 6px 10px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,.12); pointer-events: none; opacity: 0; transition: opacity .2s; }
   \`;
@@ -86,8 +81,9 @@ const overlay = (BAND: number, TOP: number) => `
     window.__demoTag = (name, what) => { const g = scene.querySelector('#demo-tag'); g.style.display = name ? 'block' : 'none'; g.textContent = name || ''; if (what) { const s = document.createElement('small'); s.textContent = what; g.appendChild(s); } };
     window.__demoScene = (src) => { c.style.opacity = src ? 0 : 1; if (!src) { scene.style.display = 'none'; return; } scene.style.display = 'block'; scene.querySelector('#demo-title').style.display = 'none';
       scene.querySelectorAll('img.on').forEach((i) => setTimeout(() => i.remove(), 800)); const i = new Image(); i.onload = () => requestAnimationFrame(() => i.classList.add('on')); i.src = src; scene.appendChild(i); };
-    window.__demoTitle = (line, small) => { window.__demoTag(''); c.style.opacity = 0; scene.style.display = 'block'; scene.querySelectorAll('img').forEach((i) => i.remove()); const t = scene.querySelector('#demo-title'); t.style.display = 'grid'; window.__demoStep(0, '');
-      t.innerHTML = '<div class="about" style="zoom:2"><h1>' + (window.__demoBanner || 'Printmaking') + '</h1></div><p></p><small></small>'; t.querySelector('p').textContent = line; t.querySelector('small').textContent = small || ''; };
+    window.__demoTitle = (line, small, banner) => { window.__demoTag(''); c.style.opacity = 0; scene.style.display = 'block'; scene.querySelectorAll('img').forEach((i) => i.remove()); const t = scene.querySelector('#demo-title'); t.style.display = 'grid'; window.__demoStep(0, '');
+      t.innerHTML = '<div class="about" style="zoom:2"><h1>' + (window.__demoBanner || 'Printmaking') + '</h1></div><p></p><small></small>'; t.querySelector('p').textContent = line; t.querySelector('small').textContent = small || '';
+      if (banner) { t.querySelector('h1 > span').textContent = banner; t.querySelector('.about').style.zoom = 1.5; } };
     window.__demoCard = (title, items, sub, notes) => {
       if (!title) { card.style.display = 'none'; return; }
       card.innerHTML = '<h1></h1><p class="sub"></p><ol></ol>'; card.querySelector('h1').textContent = title;
@@ -101,23 +97,13 @@ const overlay = (BAND: number, TOP: number) => `
       card.style.display = 'flex';
     };
     const ring = document.createElement('div'); ring.id = 'demo-ring'; document.body.appendChild(ring);
-    const tip = document.createElement('div'); tip.id = 'demo-tip'; document.body.appendChild(tip);
-    window.__demoPoint = (r, label, place) => {
-      if (!r) { ring.style.display = 'none'; tip.style.display = 'none'; return; }
+    window.__demoPoint = (r) => {
+      if (!r) { ring.style.display = 'none'; return; }
       const layer = document.querySelector('dialog[open]') || document.body;
-      if (ring.parentElement !== layer) { layer.appendChild(ring); layer.appendChild(tip); }
+      if (ring.parentElement !== layer) layer.appendChild(ring);
       const pad = 6, M = 12; // keep the ring on screen
       const x2 = Math.min(r.x + r.w, innerWidth - M), y2 = Math.min(r.y + r.h, innerHeight - M); r = { x: Math.max(r.x, M), y: Math.max(r.y, M), w: 0, h: 0 }; r.w = x2 - r.x; r.h = y2 - r.y;
       Object.assign(ring.style, { display: 'block', left: (r.x - pad) + 'px', top: (r.y - pad) + 'px', width: (r.w + pad * 2) + 'px', height: (r.h + pad * 2) + 'px' });
-      if (!label) { tip.style.display = 'none'; return; }
-      tip.textContent = label; tip.style.display = 'block';
-      const tw = tip.offsetWidth, th = tip.offsetHeight;
-      const above = place === 'below' ? false : place === 'above' ? true : r.y - pad - th - 16 > 80;
-      tip.className = above ? 'above' : 'below';
-      const left = Math.max(12, Math.min(innerWidth - tw - 12, r.x + r.w / 2 - tw / 2));
-      tip.style.left = left + 'px';
-      tip.style.top = (above ? r.y - pad - th - 14 : r.y + r.h + pad + 14) + 'px';
-      tip.style.setProperty('--ax', Math.max(12, Math.min(tw - 30, r.x + r.w / 2 - left - 9)) + 'px');
     };
     window.__demoCardReveal = (i) => { const li = card.querySelectorAll('li')[i]; if (li) li.classList.add('on'); };
     addEventListener('mousemove', (e) => { c.style.left = e.clientX + 'px'; c.style.top = e.clientY + 'px'; }, true);
@@ -159,7 +145,7 @@ export interface Demo {
   /** Full-screen picture; null goes back to the app. */
   scene(src: string | null, label?: string, tag?: [string, string?]): Promise<void>;
   /** Full-screen card with the app's banner. */
-  card(line: string, small?: string): Promise<void>;
+  card(line: string, small?: string, banner?: string): Promise<void>; // banner: rolled out in place of the app's name
   /** Full-screen workflow card listing the steps; each step appears as its line is spoken. */
   workflow(title: string, steps: string[], intro: string, extra?: { sub?: string; notes?: string[] }): Promise<void>;
   /** Wait until every document tab in the workspace has finished loading. */
@@ -349,7 +335,7 @@ export async function record(name: string, script: (d: Demo) => Promise<void>,
       await t.scrollIntoViewIfNeeded().catch(() => {});
       const b = await t.boundingBox();
       if (!b) return;
-      await page.evaluate(`window.__demoPoint(${JSON.stringify({ x: b.x, y: b.y, w: b.width, h: b.height })}, ${JSON.stringify(label ?? '')}, ${JSON.stringify(place ?? '')})`);
+      await page.evaluate(`window.__demoPoint(${JSON.stringify({ x: b.x, y: b.y, w: b.width, h: b.height })})`);
       if (storyboard) await frame(label ?? '');
     },
     async step(n, title, line) {
@@ -370,8 +356,8 @@ export async function record(name: string, script: (d: Demo) => Promise<void>,
       await page.evaluate(`window.__demoScene(${JSON.stringify(src)})`);
       if (src && storyboard) { currentStep = label ?? ''; await hold(1000); await frame(''); }
     },
-    async card(line, small) {
-      await page.evaluate(`window.__demoTitle(${JSON.stringify(line)}, ${JSON.stringify(small ?? '')})`);
+    async card(line, small, banner) {
+      await page.evaluate(`window.__demoTitle(${JSON.stringify(line)}, ${JSON.stringify(small ?? '')}, ${JSON.stringify(banner ?? '')})`);
       if (!cuts.length) cuts.push([0, (Date.now() - t0) / 1000 + 0.1]);
       if (storyboard) { currentStep = 'Card'; await hold(2300); await frame(''); }
     },

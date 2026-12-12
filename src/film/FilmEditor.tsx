@@ -13,7 +13,7 @@ import { WHOLE, changePaper, fit, fromSeenBox, gridSheet, paperPt, quarterTurn, 
 import { download } from "./render";
 import { findSubject } from "../cutout/cutout";
 import { useProcessed } from "./useProcessed";
-import { useSharedFit, useZoom } from "./useViewport";
+import { useLinkedViews, useZoom } from "./useViewport";
 import {
   DEFAULT_LOOK, INKS, PRUSSIAN,
   type Brush, type LayerLook, type Orientation, type Paper, type PhotoLayer, type Process, type Settings, type PrintLook, type Sheet, type Stroke, type Warning,
@@ -58,7 +58,7 @@ export default function FilmEditor({ project }: { project?: Project }) {
   const [brushState, setBrush] = useState<Brush | null>(null);
   const benchZoom = useZoom();
   const previewZoom = useZoom();
-  const { scale: fitScale, report: reportFit } = useSharedFit();
+  const linked = useLinkedViews();
   // Small screens only: which panel is open over the workbench, and the file menu.
   const [tab, setTab] = useState<Tab | null>(null);
   const [menu, setMenu] = useState(false);
@@ -350,7 +350,7 @@ export default function FilmEditor({ project }: { project?: Project }) {
           <ZoomControl z={previewZoom} label="Preview zoom" />
         </div>
         <div className="stage-head"><h3>Film</h3></div>
-        <Preview layers={layers} processed={processed} background={background} sheetW={sheetW} sheetH={sheetH} zoom={previewZoom} fit={{ id: "film", scale: fitScale, report: reportFit }} />
+        <Preview layers={layers} processed={processed} background={background} sheetW={sheetW} sheetH={sheetH} zoom={previewZoom} link={{ ...linked, id: "film" }} />
         <div className="stage-head print-head">
           <h3>Print</h3>
           <Segmented label="Print as" value={s.process} onChange={setProcess}
@@ -371,7 +371,7 @@ export default function FilmEditor({ project }: { project?: Project }) {
               onClick={() => set({ ignored: [...(s.ignored ?? []), warning] })}>Ignore</button>
           </div>
         )}
-        <Preview layers={layers} processed={processed} print={print} sheetW={sheetW} sheetH={sheetH} zoom={previewZoom} fit={{ id: "print", scale: fitScale, report: reportFit }} squeegee={!cyan && !empty}
+        <Preview layers={layers} processed={processed} print={print} sheetW={sheetW} sheetH={sheetH} zoom={previewZoom} link={{ ...linked, id: "print" }} squeegee={!cyan && !empty}
           // An empty sheet shows bare paper rather than a solid block of blue.
           background={empty ? (s.process === "cyanotype" ? "#000" : "#fff") : background} />
       </section>

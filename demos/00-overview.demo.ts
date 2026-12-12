@@ -153,7 +153,8 @@ await record('00-overview', async (d) => {
   await d.waitLine();
   await d.hold(1500);
 
-  // Export
+  // Export, with nothing selected: the work is done
+  await u.layer('Paper').locator('.layer-main').dispatchEvent('click');
   await d.title('Export');
   await d.caption('Export your image at full size, ready to print on film.', 0);
   await d.press(u.exportButton, 'image', 'Export image', 'below');
@@ -165,7 +166,7 @@ await record('00-overview', async (d) => {
   await d.title('');
   await d.caption('Your images stay in your browser. Nothing is uploaded.', 0);
   await d.waitLine();
-  await d.card('Happy printmaking!', 'printmaking.hyeyoungjo.com');
+  await d.card('printmaking.hyeyoungjo.com', '', 'Happy printmaking!');
   await d.hold(900);
   await d.caption('Happy printmaking!', 0);
   await d.waitLine();
