@@ -199,7 +199,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
       lean.rotation.x = 0.15;
     }, () => { br.dipping = false; br.load = 1; lean.rotation.x = 0.62; tint(); fill(mix.level = Math.max(0.008, mix.level - 0.003)); game.refreshHint(); });
   };
-  const actions = () => game.setHud({ actions: atCoat() && q.sheet.stage === "coated" && q.where === "table" ? [{ id: "dry", label: "Carry it to the drawers to dry" }] : [] });
+  const actions = () => game.setHud({ actions: atCoat() && q.sheet.stage === "coated" && q.where === "table" ? [{ id: "dry", label: "Carry it to the drawers to dry" }, { id: "fresh", label: "Start over on fresh paper" }] : [] });
   const coat: Station = {
     name: "coat", eye: v3(tableAt.x + 0.06, 1.36, tableAt.z + 0.4), look: v3(tableAt.x + 0.06, TABLE_H, tableAt.z + 0.0),
     hint: () => (q.where !== "table" ? "Fresh paper goes here." : !(mix.a && mix.b) ? "Pour bottle A and bottle B into the cup: equal parts." : !br.held ? "Pick up the brush."
@@ -241,6 +241,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
       return true;
     },
     action: (id) => {
+      if (id === "fresh" && q.where === "table") { const old = q.sheet; old.mesh.removeFromParent(); old.dispose(); sfx.paper(); newSheet(); actions(); return; }
       if (id !== "dry" || q.where !== "table") return;
       br.held = br.down = false;
       rest();
@@ -687,6 +688,7 @@ void main() {
             game.later(840, "The next morning", (k) => { sheet.settle(k - was, 1.1, 0); was = k; sheet.look.ox.value = ox0 + (1 - ox0) * k; }, () => {
               sheet.settle(1, 1, 0);
               sheet.stage = "done";
+              sheet.field.freeze();
               sfx.ding();
               game.setHud({ finished: sheet.picture() });
               newSheet();

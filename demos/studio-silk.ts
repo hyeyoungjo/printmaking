@@ -49,6 +49,14 @@ await act('Take the print'); await wait(1400);
 await p.evaluate(`(() => { const g = window.__studio; g.pos.set(2.5, 0, 1.1); g.yaw = -Math.PI / 2; g.pitch = -0.3; g.wake(1); })()`); await wait(500);
 await act('into the rack'); await wait(1500); await shot('finished'); console.log(await hud());
 const pic = await p.evaluate(`window.__studio.hud.finished`);
+// a second print: flood the ink back with the screen up, lower, pull
+await p.evaluate(`window.__studio.setHud({ finished: null })`);
+await act('Go to the press'); await wait(1300); console.log(await hud());
+await act('squeegee'); await wait(400);
+await drag(line([px, my, cz2 + 0.2], [px, my, cz2 - 0.2], 30), 30); await wait(300); await shot('flooded'); console.log(await hud());
+await act('Lower the screen'); await wait(900);
+await drag(line([px, my, cz2 - 0.205], [px, my, cz2 + 0.2], 30), 20); await wait(300);
+await act('Lift the screen'); await wait(900); await shot('second'); console.log(await hud());
 if (pic) (await import('node:fs')).writeFileSync(O + 'print.jpg', Buffer.from(String(pic).split(',')[1], 'base64'));
 console.log(await p.evaluate(`JSON.stringify({ ms: window.__studio.stats.ms, calls: window.__studio.renderer.info.render.calls, tris: window.__studio.renderer.info.render.triangles, tex: window.__studio.renderer.info.memory.textures })`));
 await context.close();

@@ -369,11 +369,11 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
     const plane = new THREE.Plane(v3(0, 1, 0), -meshY), hit = v3(0, 0, 0);
     const actions = () => game.setHud({ actions: game.station === press && p.held ? [{ id: "rest", label: "Put the squeegee down" }] : [] });
     const press: Station = {
-      name: "press", eye: v3(at.x - 0.02, 1.5, centerZ + 0.62), look: v3(at.x - 0.02, TABLE_H, centerZ - 0.06),
+      name: "press", eye: v3(at.x + 0.04, 1.44, centerZ + 0.5), look: v3(at.x + 0.04, TABLE_H, centerZ - 0.04),
       hint: () => (q.where !== "press" ? "The press: hinge clamps hold the screen over the paper." : p.ink < 0.02 && !print.inked ? "Choose an ink: a line of it goes along the top of the mesh."
-        : !p.down && !print.inked ? "Lower the screen onto the paper." : !p.held && !print.inked ? "Pick up the squeegee."
+        : !p.down && !print.inked && p.ink > 0.02 && !p.flooded ? "A flood stroke first: with the screen up, set the blade at the near edge and push the ink back to the top." : !p.down && !print.inked ? "Lower the screen onto the paper." : !p.held && !print.inked ? "Pick up the squeegee."
         : p.down && !print.inked ? "Set the blade behind the ink and pull it toward you in one firm, steady stroke."
-        : p.down ? "Lift the screen and look." : print.inked ? "Take the print to the rack. For another, push the ink back to the top with the screen up (a flood stroke)." : "Lower the screen."),
+        : p.down ? "Lift the screen and look." : print.inked ? "Take the print to the rack." : p.ink > 0.02 && !p.flooded ? "A flood stroke: with the screen up, push the ink from the near edge back to the top." : "Lower the screen."),
       enter: () => {
         game.feet(at.x, centerZ + 0.9, 0);
         if (inHand("ready")) { q.where = "press"; game.give(screen.group, armFlat, v3(0, 0, 0), FLAT, 1, 0.55, () => { sfx.clip(); game.refreshHint(); }); }
@@ -389,7 +389,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
           const dv = v - p.lastV, speed = (Math.abs(dv) * H) / Math.max(0.008, (now - p.time) / 1000);
           p.speed = speed;
           // the blade takes the ink with it when it comes from behind the bead
-          const pushes = p.ink > 0.02 && ((dv < 0 && p.lastV >= p.inkV - 0.02 && v < p.inkV + 0.03) || (dv > 0 && p.lastV <= p.inkV + 0.02 && v > p.inkV - 0.03));
+          const pushes = p.ink > 0.02 && ((dv < 0 && p.lastV >= p.inkV - 0.05 && v < p.inkV + 0.03) || (dv > 0 && p.lastV <= p.inkV + 0.05 && v > p.inkV - 0.03));
           if (pushes) {
             if (p.down && dv < 0) {
               const hi = Math.min(p.lastV, p.inkV + 0.03), patchy = Math.min(1, Math.max(0, (speed - 0.55) / 0.7)) + (p.ink < 0.25 ? 0.5 : 0);
@@ -398,8 +398,8 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
               p.ink = Math.max(0, p.ink - Math.abs(dv) * 0.22);
               p.lowest = Math.min(p.lowest, v);
               if (v < 0.12) { p.flooded = false; game.refreshHint(); }
-            } else if (!p.down && dv > 0 && v > 0.85) p.flooded = true;
-            p.inkV = v + (dv < 0 ? -0.025 : 0.025);
+            } else if (!p.down && dv > 0) { p.lowest = Math.max(p.lowest, 0); if (v > 0.85) { p.flooded = true; game.refreshHint(); } }
+            p.inkV = Math.max(0.05, Math.min(0.95, v + (dv < 0 ? -0.025 : 0.025)));
             showBead();
           }
           p.lastV = v;
@@ -481,6 +481,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
         game.give(done.mesh, shelf, v3(0, 0, 0), FLAT, 1, 0.6, () => {
           sfx.paper();
           game.setHud({ finished: done.picture() });
+          done.field.freeze();
           print = new Print(r, films.aspect);
           paperSpot.add(print.mesh);
           p.busy = false;

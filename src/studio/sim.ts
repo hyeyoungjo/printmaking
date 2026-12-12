@@ -66,6 +66,8 @@ export class Field {
     for (let i = 0; i < px.length; i++) sum[i % 4] += px[i];
     return sum.map((s) => s / (64 * 255));
   }
+  /** Nothing more will happen to this map: keep one texture, give the other back. */
+  freeze() { this.b.dispose(); }
   dispose() { this.a.dispose(); this.b.dispose(); }
 }
 let small: THREE.WebGLRenderTarget | null = null;
