@@ -15,9 +15,9 @@ export const stepWord = (n: number) => `Step ${['zero', 'one', 'two', 'three', '
 
 export const listLine = (items: string[]) => `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}.`;
 
-export const OUT = resolve(process.env.DEMO_OUT ?? resolve(import.meta.dirname, '../../docs/demos'));
+export const OUT = resolve(process.env.DEMO_OUT ?? resolve(import.meta.dirname, '../docs/demos'));
 // The app URL; add a query flag that makes the app repeatable (scripted AI, no saved state), e.g. ?demo=1.
-const DEMO_URL = process.env.DEMO_URL ?? 'http://localhost:5173/?demo=1';
+const DEMO_URL = process.env.DEMO_URL ?? 'http://localhost:5179/';
 // Smaller viewport = larger UI relative to the frame, so the demo stays readable when scaled down.
 const APP = { width: 1280, height: 760 };
 const CAPTION_BAND = 64; // caption band under the app, so captions never cover the UI
@@ -31,38 +31,43 @@ const overlay = (BAND: number, TOP: number) => `
     #demo-cursor { position: fixed; z-index: 2147483647; width: 18px; height: 18px; margin: -2px 0 0 -2px; pointer-events: none;
       background: no-repeat url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18'><path d='M2 2l13 6-6 1.5L7 16z' fill='%23111' stroke='white' stroke-width='1.2'/></svg>"); }
     .demo-ripple { position: fixed; z-index: 2147483646; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%;
-      border: 2px solid rgba(59,111,224,.9); pointer-events: none; animation: demo-rip .5s ease-out forwards; }
+      border: 2px solid rgba(18,62,107,.9); pointer-events: none; animation: demo-rip .5s ease-out forwards; }
     @keyframes demo-rip { from { transform: scale(.3); opacity: 1 } to { transform: scale(1.4); opacity: 0 } }
-    html, body { background: #fafafa; }
-    .ws-body { grid-template-columns: 320px 1fr !important; } /* a little more room for the document in demos */
-    .app { height: calc(100vh - ${BAND + TOP}px) !important; margin-top: ${TOP}px; background: #fff; }
+    html, body { background: #fff; }
+    .editor { height: calc(100vh - ${BAND + TOP}px) !important; margin-top: ${TOP}px; }
+    #demo-scene { position: fixed; inset: 0; z-index: 2147483640; display: none; overflow: hidden; background: #cfcabf; }
+    #demo-scene img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .7s; animation: demo-drift 9s linear forwards; }
+    #demo-scene img.on { opacity: 1; }
+    @keyframes demo-drift { from { transform: scale(1.0) } to { transform: scale(1.06) } }
+    #demo-title { position: absolute; inset: 0; display: none; place-content: center; justify-items: center; gap: 26px; background: #fff; color: #1f2326; text-align: center; }
+    #demo-title p { margin: 0; font: 500 34px/1.3 "Shantell Sans Variable", sans-serif; }
+    #demo-title small { font: 500 24px/1.4 "Shantell Sans Variable", sans-serif; color: #5d6562; }
     dialog.dialog { margin-top: calc(50vh - ${TOP / 2}px); }
     .toast { bottom: ${BAND + 20}px !important; }
     #demo-caption { position: fixed; z-index: 2147483645; left: 0; right: 0; bottom: 0; height: ${BAND}px; overflow: hidden;
       display: flex; align-items: center; justify-content: center; padding: 0 140px;
       background: #18181b; color: #fff; font: 500 18px/1.35 system-ui, sans-serif; text-align: center; pointer-events: none; }
     #demo-step { position: fixed; z-index: 2147483644; left: 0; right: 0; top: 0; height: ${TOP}px; pointer-events: none;
-      display: none; align-items: center; gap: 12px; padding: 0 26px; background: #fafafa; border-bottom: 1px solid #ebebed;
-      font: 500 28px/1 "Geist Sans", system-ui, sans-serif; letter-spacing: -0.02em; color: #52525b; }
-    #demo-step::before { content: ''; width: 4px; height: 28px; border-radius: 2px; background: #cfb87c; }
+      display: none; align-items: center; gap: 12px; padding: 0 26px; background: #fff;
+      font: 700 30px/1 "Shantell Sans Variable", system-ui, sans-serif; color: #1f2326; }
     #demo-step b { color: #18181b; font-weight: 700; }
     #demo-card { position: fixed; inset: 0; z-index: 2147483643; background: #fff; color: #18181b; display: none;
-      padding: 0 72px; font-family: "Geist Sans", system-ui, sans-serif; flex-direction: column; justify-content: center; }
-    #demo-card h1 { font: 600 76px/1.05 "Geist Sans", system-ui, sans-serif; letter-spacing: -0.035em; margin: 0 0 14px; }
-    #demo-card .sub { font: 400 30px/1.4 "Geist Sans", system-ui, sans-serif; color: #52525b; margin: 0 0 52px; max-width: 900px; }
+      padding: 0 72px; font-family: "Shantell Sans Variable", system-ui, sans-serif; flex-direction: column; justify-content: center; }
+    #demo-card h1 { font: 600 76px/1.05 "Shantell Sans Variable", system-ui, sans-serif; letter-spacing: -0.035em; margin: 0 0 14px; }
+    #demo-card .sub { font: 400 30px/1.4 "Shantell Sans Variable", system-ui, sans-serif; color: #52525b; margin: 0 0 52px; max-width: 900px; }
     #demo-card ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
     #demo-card li { background: #f4f4f5; border-radius: 16px; padding: 26px 22px 28px; min-height: 300px; opacity: 0; transform: translateY(10px); transition: opacity .35s, transform .35s; }
     #demo-card li.on { opacity: 1; transform: none; }
-    #demo-card li b { display: block; font: 600 19px "Geist Sans", system-ui, sans-serif; color: #71717a; margin-bottom: 14px; }
-    #demo-card li span { display: block; font: 600 34px/1.12 "Geist Sans", system-ui, sans-serif; letter-spacing: -0.02em; margin-bottom: 12px; }
-    #demo-card li small { display: block; font: 400 21px/1.4 "Geist Sans", system-ui, sans-serif; color: #52525b; }
-    #demo-ring { position: fixed; z-index: 2147483642; pointer-events: none; border: 3px solid #3b6fe0; border-radius: 10px;
-      box-shadow: 0 0 0 5px rgba(59,111,224,.16); display: none; transition: all .25s ease; }
-    #demo-tip { position: fixed; z-index: 2147483646; pointer-events: none; display: none; background: #3b6fe0; color: #fff;
-      font: 600 17px/1.2 "Geist Sans", system-ui, sans-serif; padding: 8px 12px; border-radius: 8px; white-space: nowrap; box-shadow: 0 6px 18px rgba(59,111,224,.35); }
+    #demo-card li b { display: block; font: 600 19px "Shantell Sans Variable", system-ui, sans-serif; color: #71717a; margin-bottom: 14px; }
+    #demo-card li span { display: block; font: 600 34px/1.12 "Shantell Sans Variable", system-ui, sans-serif; letter-spacing: -0.02em; margin-bottom: 12px; }
+    #demo-card li small { display: block; font: 400 21px/1.4 "Shantell Sans Variable", system-ui, sans-serif; color: #52525b; }
+    #demo-ring { position: fixed; z-index: 2147483642; pointer-events: none; border: 3px solid #123e6b; border-radius: 10px;
+      box-shadow: 0 0 0 5px rgba(18,62,107,.16); display: none; transition: all .25s ease; }
+    #demo-tip { position: fixed; z-index: 2147483646; pointer-events: none; display: none; background: #123e6b; color: #fff;
+      font: 600 17px/1.2 "Shantell Sans Variable", system-ui, sans-serif; padding: 8px 12px; border-radius: 8px; white-space: nowrap; box-shadow: 0 6px 18px rgba(18,62,107,.35); }
     #demo-tip::after { content: ''; position: absolute; left: var(--ax, 24px); border: 9px solid transparent; }
-    #demo-tip.above::after { top: 100%; border-top-color: #3b6fe0; }
-    #demo-tip.below::after { bottom: 100%; border-bottom-color: #3b6fe0; }
+    #demo-tip.above::after { top: 100%; border-top-color: #123e6b; }
+    #demo-tip.below::after { bottom: 100%; border-bottom-color: #123e6b; }
     #demo-key { position: fixed; z-index: 2147483646; right: 20px; bottom: 15px; background: #fff; color: #18181b; border: 1px solid #d9d9dd;
       font: 600 14px system-ui; padding: 6px 10px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,.12); pointer-events: none; opacity: 0; transition: opacity .2s; }
   \`;
@@ -74,7 +79,12 @@ const overlay = (BAND: number, TOP: number) => `
     const k = document.createElement('div'); k.id = 'demo-key'; document.body.appendChild(k);
     const st = document.createElement('div'); st.id = 'demo-step'; document.body.appendChild(st);
     const card = document.createElement('div'); card.id = 'demo-card'; document.body.appendChild(card);
-    window.__demoStep = (n, t) => { st.innerHTML = ''; if (!t) { st.style.display = 'none'; return; } st.style.display = 'flex'; const b = document.createElement('b'); b.textContent = 'Step ' + n; st.append(b, document.createTextNode(' ' + t)); };
+    window.__demoStep = (n, t) => { st.innerHTML = ''; if (!t) { st.style.display = 'none'; return; } st.style.display = 'flex'; st.textContent = t; };
+    const scene = document.createElement('div'); scene.id = 'demo-scene'; scene.innerHTML = '<div id="demo-title"></div>'; document.body.appendChild(scene);
+    window.__demoScene = (src) => { if (!src) { scene.style.display = 'none'; return; } scene.style.display = 'block'; scene.querySelector('#demo-title').style.display = 'none';
+      scene.querySelectorAll('img.on').forEach((i) => setTimeout(() => i.remove(), 800)); const i = new Image(); i.onload = () => requestAnimationFrame(() => i.classList.add('on')); i.src = src; scene.appendChild(i); };
+    window.__demoTitle = (line, small) => { scene.style.display = 'block'; scene.querySelectorAll('img').forEach((i) => i.remove()); const t = scene.querySelector('#demo-title'); t.style.display = 'grid';
+      t.innerHTML = '<div class="about" style="zoom:2"><h1>' + (window.__demoBanner || 'Printmaking') + '</h1></div><p></p><small></small>'; t.querySelector('p').textContent = line; t.querySelector('small').textContent = small || ''; };
     window.__demoCard = (title, items, sub, notes) => {
       if (!title) { card.style.display = 'none'; return; }
       card.innerHTML = '<h1></h1><p class="sub"></p><ol></ol>'; card.querySelector('h1').textContent = title;
@@ -134,6 +144,12 @@ export interface Demo {
   point(target: Locator | null, label?: string, place?: 'above' | 'below'): Promise<void>;
   /** Show "Step n: title" at the top left (map2video talk style) and say the line. */
   step(n: number, title: string, line: string): Promise<void>;
+  /** Feature name at the top, no step number. */
+  title(text: string): Promise<void>;
+  /** Full-screen picture; null goes back to the app. */
+  scene(src: string | null, label?: string): Promise<void>;
+  /** Full-screen card with the app's banner. */
+  card(line: string, small?: string): Promise<void>;
   /** Full-screen workflow card listing the steps; each step appears as its line is spoken. */
   workflow(title: string, steps: string[], intro: string, extra?: { sub?: string; notes?: string[] }): Promise<void>;
   /** Wait until every document tab in the workspace has finished loading. */
@@ -311,6 +327,20 @@ export async function record(name: string, script: (d: Demo) => Promise<void>,
       await d.caption(stepWord(n), 0);
       await d.caption(line, 300);
     },
+    async title(text) {
+      if (busyUntil > Date.now()) await hold(busyUntil - Date.now());
+      await d.point(null); currentStep = text; currentLine = '';
+      await page.evaluate(`window.__demoStep(1, ${JSON.stringify(text)})`);
+    },
+    async scene(src, label) {
+      await page.evaluate(`window.__demoScene(${JSON.stringify(src)})`);
+      if (src && storyboard) { currentStep = label ?? ''; await hold(1000); await frame(''); }
+    },
+    async card(line, small) {
+      await page.evaluate(`window.__demoTitle(${JSON.stringify(line)}, ${JSON.stringify(small ?? '')})`);
+      if (!cuts.length) cuts.push([0, (Date.now() - t0) / 1000 + 0.1]);
+      if (storyboard) { currentStep = 'Card'; await hold(400); await frame(''); }
+    },
     async workflow(title, steps, intro, extra = {}) {
       await page.evaluate(`window.__demoCard(${JSON.stringify(title)}, ${JSON.stringify(steps)}, ${JSON.stringify(extra.sub ?? '')}, ${JSON.stringify(extra.notes ?? [])})`);
       currentStep = 'Opening';
@@ -437,7 +467,7 @@ function writeStoryboard(name: string, board: { img: string; step: string; label
   writeFileSync(join(dir, 'index.html'), `<!doctype html><meta charset="utf-8"><title>${name} storyboard</title>
 <style>body{font:15px/1.5 -apple-system,system-ui,sans-serif;margin:32px;color:#18181b;background:#fafafa}h1{font-size:22px;margin:0 0 4px}
 .sub{color:#71717a;margin:0 0 24px}section{display:grid;grid-template-columns:40px 640px 1fr;gap:18px;align-items:start;background:#fff;border:1px solid #ebebed;border-radius:12px;padding:16px;margin-bottom:14px}
-.n{font-weight:600;color:#7a5d14;font-size:20px}img{width:640px;border:1px solid #ebebed;border-radius:6px}.step{font-weight:600}.label{color:#3b6fe0;margin:6px 0}.label.none{color:#a1a1aa}
+.n{font-weight:600;color:#7a5d14;font-size:20px}img{width:640px;border:1px solid #ebebed;border-radius:6px}.step{font-weight:600}.label{color:#123e6b;margin:6px 0}.label.none{color:#a1a1aa}
 .line{margin:8px 0 0}.line span{color:#71717a;font-size:13px}em{color:#a1a1aa}</style>
 <h1>${name} — storyboard</h1><p class="sub">${board.length} shots · narration ≈ ${Math.round(total)} s at speed ${SPEED}, ${GAP_MS} ms between lines (plus on-screen actions). Review before recording.</p>
 ${rows}`);

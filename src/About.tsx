@@ -1,10 +1,18 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import Brayer from "./Brayer";
 import { openProject } from "./projects/Recent";
 import { fromFile, saveProject } from "./projects/store";
 
 const SAMPLES = `${import.meta.env.BASE_URL}samples/`;
-const LINE = [["haru-and-me", "Photo"], ["film", "Film"], ["cyanotype", "Cyanotype"], ["screen-print", "Screen print"]];
+// The two ways through: a cyanotype needs a negative, a screen print needs a positive.
+const PATHS = [
+  [["negative", "Negative film"], ["print-cyanotype", "Cyanotype"]],
+  [["positive", "Positive film"], ["print-screen", "Screen print"]],
+];
+const Arrow = () => <svg className="arrow" viewBox="0 0 44 20" aria-hidden="true"><path d="M2 11C13 8 25 9 40 10M32 3C35 6 38 8 41 10C38 12 35 14 33 17" /></svg>;
+const Step = ({ file, name }: { file: string; name: string }) => (
+  <figure className={file}><img src={`${SAMPLES}${file}.jpg`} alt="" /><figcaption>{name}</figcaption></figure>
+);
 
 /** Opens the artwork below as a project of one's own, every layer still editable. */
 export async function openExample() {
@@ -38,14 +46,12 @@ export default function About({ onClose }: { onClose: () => void }) {
         </h1>
         <p>An image editor for printmaking. Build an image from photos, patterns and drawings, print it on transparency film, and use that film to make a cyanotype or a screen print.</p>
 
-        <div className="drying">
-          <svg viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8Q500 34 1000 8" /></svg>
-          {LINE.map(([file, name]) => (
-            <figure key={file}>
-              <i /><i />
-              <img src={`${SAMPLES}${file}.jpg`} alt="" className={file} />
-              <figcaption>{name}</figcaption>
-            </figure>
+        <div className="paths">
+          <Step file="haru-and-me" name="Photo" />
+          {PATHS.map((path) => (
+            <div className="path" key={path[0][0]}>
+              {path.map(([file, name]) => <Fragment key={file}><Arrow /><Step file={file} name={name} /></Fragment>)}
+            </div>
           ))}
         </div>
 

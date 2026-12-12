@@ -4,7 +4,13 @@ import type { Locator, Page } from 'playwright';
 export interface Hands { click(t: Locator, hold?: number): Promise<void>; hold(ms: number): Promise<void> }
 
 export const ui = (page: Page) => ({
-  sample: page.getByText('Try it with this photo'),
+  choose: page.locator('.empty label.btn'),
+  file: page.locator('.empty input[type=file]'),
+  example: page.getByRole('button', { name: 'Or open this example' }),
+  about: page.getByRole('button', { name: 'About', exact: true }),
+  fresh: page.getByRole('link', { name: 'New' }),
+  sheet: page.locator('.sheet-wrap'),
+  previews: page.locator('.preview-view'),
   cut: page.getByText('Cut out the subject'),
   working: page.locator('.progress'),
   addPattern: page.getByRole('button', { name: '+ Pattern' }),
@@ -12,7 +18,7 @@ export const ui = (page: Page) => ({
   leaves: page.getByRole('radio', { name: 'Leaves' }),
   eight: page.getByRole('radio', { name: 'Mirrored and repeated 8 times' }),
   pad: page.locator('.tile-pad'),
-  photoLayer: page.locator('.layer-main', { hasText: 'Haru and me' }),
+  photoLayer: page.locator('.layer-main', { hasText: 'haru-and-me' }),
   negative: page.getByRole('button', { name: 'Make all negative' }),
   screen: page.getByRole('radio', { name: 'Screen print' }),
   halftone: page.getByRole('button', { name: 'Use halftone' }),

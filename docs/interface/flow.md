@@ -1,8 +1,8 @@
 # Flow — printmaking.hyeyoungjo.com
 
 ## 0. Arrival `/`
-- The editor opens at once, empty. There is no start page. **About** (top left) explains what the app is, shows one artwork as photo, film,
-  cyanotype and screen print, and opens that artwork as an editable project. Saved work is under **Open**.
+- The editor opens at once, empty. There is no start page. **About** (top left) explains what the app is, shows both ways through (photo, negative, cyanotype; photo, positive, screen print)
+  with one artwork, and opens that artwork as an editable project. Saved work is under **Open**.
 
 ## 1. Photo → Film `/film`
 One editor screen. Canvas = the sheet of paper. (Squoosh layout, Photopea layers.)

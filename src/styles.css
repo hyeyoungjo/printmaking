@@ -384,26 +384,31 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 
 .page { max-width: 640px; margin: 0 auto; padding: 12vh 28px; }
 /* ---------- about ---------- */
-.dialog.about { position: relative; width: min(900px, 94vw); max-height: 96vh; overflow: auto; padding: 22px 34px 22px; }
+.dialog.about { position: relative; width: min(860px, 94vw); max-height: 96vh; overflow: auto; padding: 22px 34px 22px; }
 .about-close { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; font-size: 20px; }
 .about h1 { position: relative; display: inline-block; padding: 8px 76px 10px 28px; font-size: 44px; font-weight: 800; line-height: 1.15; color: #fff; }
 .about h1 > span { position: relative; }
 .ink { position: absolute; inset: 0 30px 0 0; width: calc(100% - 30px); height: 100%; overflow: visible; }
-.roller { position: absolute; right: -20px; top: 50%; translate: 0 -54%; }
+.roller { position: absolute; left: calc(100% - 64px); top: 50%; translate: 0 -54%; }
+/* The brayer rolls across once, laying the ink that the white letters show up on */
+.ink { animation: ink 1.5s .25s cubic-bezier(.45, .05, .35, 1) backwards; }
+.roller { animation: roll 1.5s .25s cubic-bezier(.45, .05, .35, 1) backwards; }
+@keyframes ink { from { clip-path: inset(-20% 100% -20% -5%); } to { clip-path: inset(-20% -5% -20% -5%); } }
+@keyframes roll { from { left: -38px; rotate: -7deg; } 30% { rotate: 3deg; } 65% { rotate: -2deg; } to { left: calc(100% - 64px); rotate: 0deg; } }
+@media (prefers-reduced-motion: reduce) { .ink, .roller { animation: none; } }
 .about > p { max-width: 64ch; margin: 10px 0 14px; font-size: 16px; }
-.drying { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin: 0 -34px; padding: 22px 34px 14px; background: var(--bed); border-block: 2px solid var(--ink); }
-.drying > svg { position: absolute; top: 6px; left: 0; width: 100%; height: 34px; }
-.drying > svg path { fill: none; stroke: var(--ink); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
-.drying figure { position: relative; margin: 8px 0 0; transform-origin: 50% 0; transition: rotate .35s; }
-.drying figure:nth-of-type(2), .drying figure:nth-of-type(3) { margin-top: 13px; }
-.drying figure:nth-of-type(odd) { rotate: -1.1deg; }
-.drying figure:nth-of-type(even) { rotate: .9deg; }
-.drying figure:hover { rotate: 0deg; }
-.drying i { position: absolute; z-index: 1; top: -12px; left: 14%; width: 9px; height: 25px; background: linear-gradient(90deg, #d9b98a 44%, var(--ink) 44% 56%, #d9b98a 56%); border: 1.3px solid var(--ink); border-radius: 2px; }
-.drying i + i { left: auto; right: 14%; }
-.drying img { display: block; width: 100%; aspect-ratio: 17 / 22; object-fit: cover; box-shadow: 0 4px 9px rgba(31, 35, 38, .35); }
-.drying img.film { mix-blend-mode: multiply; outline: 1px solid rgba(31, 35, 38, .5); }
-.drying figcaption { margin-top: 7px; text-align: center; font-size: 14px; font-weight: 700; }
 .about-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 .about-foot small { margin-left: auto; font-size: 13px; color: var(--muted); }
-@media (max-width: 700px) { .drying { grid-template-columns: repeat(2, 1fr); } }
+
+.paths { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 8px 6px; margin: 0 -34px; padding: 14px 34px 12px; background: var(--bed); border-block: 2px solid var(--ink); }
+.paths > figure { grid-row: 1 / 3; }
+.path { display: flex; align-items: center; gap: 6px; }
+.paths figure { margin: 0; }
+.paths img { display: block; height: min(190px, 24vh); width: auto; box-shadow: 0 3px 8px rgba(31, 35, 38, .35); }
+.paths > figure img { height: min(300px, 38vh); border: 8px solid #fdfcf8; }
+.paths .negative img, .paths .positive img { mix-blend-mode: multiply; outline: 1px solid rgba(31, 35, 38, .55); box-shadow: none; }
+.paths figcaption { margin-top: 4px; text-align: center; font-size: 13.5px; font-weight: 700; }
+.arrow { flex: none; width: 46px; margin: 0 8px 18px; fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.path:nth-of-type(1) > .arrow:first-child { rotate: -14deg; }
+.path:nth-of-type(2) > .arrow:first-child { rotate: 14deg; }
+@media (max-width: 700px) { .paths { grid-template-columns: auto; } .paths > figure { grid-row: auto; justify-self: center; } .paths img { height: 24vw; } }

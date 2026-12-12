@@ -262,10 +262,10 @@ export default function FilmEditor({ project }: { project?: Project }) {
       <header className="topbar">
         <span className="brand"><Brayer size={28} /> Printmaking</span>
         <nav className="file-menu" aria-label="Project">
+          <button className="btn small" onClick={() => setAbout(true)}>About</button>
         <a className="btn small" href="#/film">New</a>
         <button className="btn small" onClick={() => setOpening(true)}>Open</button>
         <button className="btn small" disabled={empty} onClick={saveFile} title="One file with everything, to edit again later or on another computer">Save file</button>
-          <button className="btn small" onClick={() => setAbout(true)}>About</button>
         </nav>
         <span className="name-fit" data-value={name}>
           <input className="project-name" size={1} aria-label="Project name" value={name} maxLength={80}

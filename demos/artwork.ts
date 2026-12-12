@@ -47,7 +47,7 @@ const out: Record<string, string> = await page.evaluate(`(async () => {
   const settings = { process: 'cyanotype', paper: 'letter', background: 'white', mirror: false, inkColor: '#1F8A4C', paperColor };
   const file = await store.toFile({ id: 'example', name: 'Haru in the garden', updated: 0, thumb: null, settings, sheet: { id: 's', orientation: 'portrait', auto: false, layers: cyan } });
   const b64 = (b) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
-  return { collage: await shot(make(false), '#fff'), film: await shot(cyan, '#fff'), cyanotype: await shot(cyan, '#fff', { process: 'cyanotype', inkColor: '#123E6B', paperColor }),
+  return { collage: await shot(make(false), '#fff'), film: await shot(cyan, '#fff'), positive: await shot(red, '#fff'), cyanotype: await shot(cyan, '#fff', { process: 'cyanotype', inkColor: '#123E6B', paperColor }),
     screen: await shot(red, '#fff', { process: 'screen', inkColor: '#D8432B', paperColor }), file: await b64(file) };
 })()`);
 for (const [k, v] of Object.entries(out)) writeFileSync(k === 'file' ? 'teaser/example.printmaking' : `teaser/${k}.jpg`, Buffer.from(v.split(',')[1], 'base64'));
