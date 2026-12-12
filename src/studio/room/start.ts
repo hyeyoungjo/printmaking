@@ -21,6 +21,14 @@ export function startRoom(canvas: HTMLCanvasElement) {
     if (!me) return;
     me.group.position.z = 0.17; // the eyes are in front of the neck
     game.body.add(me.group);
+    // A soft shadow under the feet: without it the figure in the mirror floats.
+    const c = document.createElement("canvas"); c.width = c.height = 128;
+    const g2 = c.getContext("2d")!, grad = g2.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grad.addColorStop(0, "rgba(30,25,20,.85)"); grad.addColorStop(0.6, "rgba(30,25,20,.45)"); grad.addColorStop(1, "rgba(40,34,28,0)");
+    g2.fillStyle = grad; g2.fillRect(0, 0, 128, 128);
+    const shade = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.62), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+    shade.rotation.x = -Math.PI / 2; shade.position.set(0, 0.006, 0.17);
+    game.body.add(shade);
     const glass = new THREE.Vector3(wx(ITEMS.mirror.x), 0, wz(ITEMS.mirror.y + ITEMS.mirror.d / 2));
     let still = 0;
     game.ticks.push((dt) => {
