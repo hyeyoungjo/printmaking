@@ -1,6 +1,7 @@
 // Monotype: one print from a plate that holds no image of its own. Ink is rolled on, things are laid in it, and paper
 // takes whatever is there, once. On plexiglass it goes through the press; on a gel plate it is rubbed by hand.
 import * as THREE from "three";
+import { Film, N as INK, inkOf, look } from "../ink";
 import { hiss, sfx } from "../../audio";
 import type { Game, Station } from "../../game";
 import type { Rack } from "../../main";
@@ -72,8 +73,6 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
   const CW = 512, CH = Math.round(CW * ph / pw);
   const canvas = (w: number, h: number) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
   const ink = canvas(CW, CH), inkCtx = ink.getContext("2d", { willReadFrequently: true })!, rub = canvas(CW, CH), rubCtx = rub.getContext("2d")!;
-  const inkTex = new THREE.CanvasTexture(ink);
-  inkTex.colorSpace = THREE.SRGBColorSpace;
 
   /* what wet ink mirrors: the lamps overhead as long bright bars and a window to one side, the rest of the room dim.
      The room's own surroundings are too even to show a wet surface as wet. */
@@ -93,15 +92,7 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
     game.scene.userData.inkSheen = t;
     return t;
   };
-  /* wet ink: colour and cover from its canvas, the way it catches light from its relief */
-  interface Relief { data: Uint8Array; tex: THREE.DataTexture }
-  const reliefTex = (w: number, h: number): Relief => {
-    const data = new Uint8Array(w * h * 4); for (let i = 0; i < data.length; i += 4) { data[i] = data[i + 1] = 128; data[i + 2] = 255; data[i + 3] = 255; }
-    const tex = new THREE.DataTexture(data, w, h); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
-    return { data, tex };
-  };
-  const wet = (map: THREE.Texture, n: Relief) => new THREE.MeshPhysicalMaterial({ map, transparent: true, roughness: press ? 0.16 : 0.26, normalMap: n.tex, clearcoat: press ? 0.7 : 0.35, clearcoatRoughness: 0.1, envMap: sheen(), envMapIntensity: 1, depthWrite: false });
-  const SCW0 = 640, plateN = reliefTex(CW, CH);
+  const SCW0 = 640, plateFilm = new Film(CW, CH), gloss = press ? 0.2 : 0.3;
 
   /* the plate */
   const plate = new THREE.Group(), thick = press ? 0.004 : 0.009;
@@ -109,48 +100,24 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
   const sheetOfPlate = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.012, thick, ph + 0.012), new THREE.MeshStandardMaterial(press ? { color: "#d9ecf2", roughness: 0.08, transparent: true, opacity: 0.3 } : { color: "#e6edf0", roughness: 0.25, transparent: true, opacity: 0.72 }));
   sheetOfPlate.position.y = thick / 2; sheetOfPlate.castShadow = !press;
   const rim = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.013, thick * 0.9, 0.0015), m.glassEdge); rim.position.set(0, thick / 2, (ph + 0.012) / 2);
-  const film = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), wet(inkTex, plateN));
+  const film = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), plateFilm.material(sheen(), gloss));
   film.rotation.x = -Math.PI / 2; film.position.y = thick + 0.0004;
   plate.add(sheetOfPlate, film); if (press) plate.add(rim);
   G.add(plate);
 
   /* the slab: a sheet of glass where ink is put down, mixed and rolled out before any of it goes on the plate */
-  const SW = 0.34, SH = 0.26, S = new THREE.Vector3(-0.43, 0, 0.17), SCW = SCW0, SCH = Math.round(SCW0 * SH / SW), slabN = reliefTex(SCW, SCH);
-  const slabInk = canvas(SCW, SCH), slabCtx = slabInk.getContext("2d", { willReadFrequently: true })!, slabTex = new THREE.CanvasTexture(slabInk);
-  slabTex.colorSpace = THREE.SRGBColorSpace;
+  const SW = 0.34, SH = 0.26, S = new THREE.Vector3(-0.43, 0, 0.17), SCW = SCW0, SCH = Math.round(SCW0 * SH / SW), slabFilm = new Film(SCW, SCH);
   const slab = new THREE.Group();
   slab.position.copy(S);
-  { const glass = new THREE.Mesh(new THREE.BoxGeometry(SW + 0.02, 0.006, SH + 0.02), new THREE.MeshStandardMaterial({ color: "#eef4f2", roughness: 0.06, transparent: true, opacity: 0.55 })), edge = new THREE.Mesh(new THREE.BoxGeometry(SW + 0.021, 0.0055, 0.0015), m.glassEdge), on = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), wet(slabTex, slabN));
+  { const glass = new THREE.Mesh(new THREE.BoxGeometry(SW + 0.02, 0.006, SH + 0.02), new THREE.MeshStandardMaterial({ color: "#eef4f2", roughness: 0.06, transparent: true, opacity: 0.55 })), edge = new THREE.Mesh(new THREE.BoxGeometry(SW + 0.021, 0.0055, 0.0015), m.glassEdge), on = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), slabFilm.material(sheen(), gloss));
     glass.position.y = 0.003; edge.position.set(0, 0.003, (SH + 0.02) / 2); on.rotation.x = -Math.PI / 2; on.position.y = 0.0065; slab.add(glass, edge, on); }
   G.add(slab);
-  // How thick the ink lies, in films: 1 is a good even skin, a dab from the knife is dozens. Colour is in the canvas.
-  // How ink lies on a surface. amt is its thickness in films (1 is a good even skin, a knife-load is dozens), bump is
-  // the fine relief the last tool left in it (the pebbled skin a roller pulls up), and the colour is in the canvas.
-  // Both thickness and relief become a height, and the height a normal map: thick ink catches the lamps as a wet
-  // mound does, rolled ink glitters in points.
-  interface Surface { ctx: CanvasRenderingContext2D; cw: number; ch: number; w: number; h: number; tex: THREE.Texture; give: number; amt: Float32Array; bump: Float32Array; n: Relief; px: number }
-  const surface = (ctx: CanvasRenderingContext2D, cw: number, ch: number, w: number, h: number, tex: THREE.Texture, give: number, n: Relief): Surface => ({ ctx, cw, ch, w, h, tex, give, n, amt: new Float32Array(cw * ch), bump: new Float32Array(cw * ch), px: (w / cw) * (h / ch) });
-  const onPlateInk = surface(inkCtx, CW, CH, pw, ph, inkTex, 0.34, plateN), onSlab = surface(slabCtx, SCW, SCH, SW, SH, slabTex, 0.5, slabN);
-  const seen = (amount: number) => Math.round(255 * (1 - Math.exp(-amount * 2.6))); // a thin film lets the glass show through
-  const high = (f: Surface, at: number) => 0.95 * Math.log1p(f.amt[at] / 3) + f.bump[at];
-  /** Works out the slopes of the ink again inside a rectangle that has changed. */
-  const relief = (f: Surface, x0: number, y0: number, x1: number, y1: number) => {
-    x0 = Math.max(0, x0 - 1); y0 = Math.max(0, y0 - 1); x1 = Math.min(f.cw, x1 + 1); y1 = Math.min(f.ch, y1 + 1);
-    const d = f.n.data, K = 2.6;
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-      const at = y * f.cw + x, l = high(f, x > 0 ? at - 1 : at), r = high(f, x < f.cw - 1 ? at + 1 : at), u = high(f, y > 0 ? at - f.cw : at), dn = high(f, y < f.ch - 1 ? at + f.cw : at);
-      const nx = (l - r) * K, ny = (dn - u) * K, k = 127 / Math.hypot(nx, ny, 1), i = ((f.ch - 1 - y) * f.cw + x) * 4;
-      d[i] = 128 + nx * k; d[i + 1] = 128 + ny * k; d[i + 2] = 128 + k;
-    }
-    f.n.tex.needsUpdate = true;
-  };
+  // A surface and the ink on it (ink.ts): amounts per texel, in films; 1 is a good even skin, a knife-load is dozens.
+  interface Surface { film: Film; cw: number; ch: number; w: number; h: number }
+  const onPlateInk: Surface = { film: plateFilm, cw: CW, ch: CH, w: pw, h: ph }, onSlab: Surface = { film: slabFilm, cw: SCW, ch: SCH, w: SW, h: SH };
   /** Takes ink off a surface: all of it, or leaving a share as a ghost. */
-  const thin = (f: Surface, keep: number) => {
-    const img = f.ctx.getImageData(0, 0, f.cw, f.ch), d = img.data;
-    for (let i = 0; i < f.amt.length; i++) { f.amt[i] *= keep; f.bump[i] *= keep; d[i * 4 + 3] = seen(f.amt[i]); }
-    f.ctx.putImageData(img, 0, 0); f.tex.needsUpdate = true; relief(f, 0, 0, f.cw, f.ch);
-  };
-  const cover = (f: Surface) => { let n = 0; for (let i = 0; i < f.amt.length; i += 16) if (f.amt[i] > 0.1) n++; return n / (f.amt.length / 16); };
+  const thin = (f: Surface, keep: number) => f.film.thin(keep);
+  const cover = (f: Surface) => f.film.cover();
 
   /* inks, each in its own jar */
   const colours = press ? INKS : ACRYLICS, jars: THREE.Mesh[] = [];
@@ -165,13 +132,14 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
     jars.push(body);
   });
   /* the roller, and for the gel plate the baren that rubs the paper down */
-  // The roller's skin, cell by cell across it and around it: how much ink each bit carries and of what colour.
-  const ACROSS = 64, AROUND = 128, CELLS = ACROSS * AROUND, CIRC = 2 * Math.PI * 0.021, CELL = 0.1 * CIRC / CELLS, HOLDS = 2.2;
-  const skin = { load: new Float32Array(CELLS), rgb: new Float32Array(CELLS * 3).fill(0.03), turn: 0 };
-  const skinPic = canvas(AROUND, ACROSS), skinCtx = skinPic.getContext("2d")!, skinTex = new THREE.CanvasTexture(skinPic);
+  // The roller's skin, bit by bit across it and around it, each bit the size of a texel of the slab so that rolling
+  // maps one onto the other. And the bank of ink a roller pushes ahead of itself when there is more than passes under.
+  const CIRC = 2 * Math.PI * 0.021, TEXEL = SW / SCW, ACROSS = Math.round(0.1 / TEXEL), AROUND = Math.round(CIRC / TEXEL), CELLS = ACROSS * AROUND;
+  const skin = { ink: new Float32Array(CELLS * INK), bank: new Float32Array(ACROSS * INK), turn: 0 };
+  const SK = 4, skinPic = canvas(Math.ceil(AROUND / SK), Math.ceil(ACROSS / SK)), skinCtx = skinPic.getContext("2d")!, skinTex = new THREE.CanvasTexture(skinPic);
   skinTex.colorSpace = THREE.SRGBColorSpace; skinTex.wrapS = THREE.RepeatWrapping;
-  const rollerMat = new THREE.MeshStandardMaterial({ color: "#ffffff", map: skinTex, roughness: 0.3 });
-  const br = brayer(m), rest = new THREE.Vector3(0.02, 0, 0.31), tool = { held: false, on: null as Surface | null, colour: null as string | null, load: 0, last: null as THREE.Vector3 | null, to: rest.clone(), speed: 0 };
+  const rollerMat = new THREE.MeshPhysicalMaterial({ color: "#ffffff", map: skinTex, roughness: 0.32, envMap: sheen(), envMapIntensity: 0.6 });
+  const br = brayer(m), rest = new THREE.Vector3(0.02, 0, 0.31), tool = { held: false, on: null as Surface | null, colour: null as string | null, load: 0, way: new THREE.Vector2(0, 1), at: new THREE.Vector2(), last: null as THREE.Vector3 | null, to: rest.clone(), speed: 0 };
   br.roll.material = rollerMat;
   br.g.position.copy(rest);
   G.add(br.g);
@@ -246,6 +214,7 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
   /** What the paper takes: the ink that is on the plate, less what lay in the way, the other way round. */
   const pull = () => {
     const W = 760, H = Math.round(W * q.size.h / q.size.w), c = canvas(W, H), g = c.getContext("2d")!, t = canvas(CW, CH), tg = t.getContext("2d")!;
+    plateFilm.paint(inkCtx); // the ink as a picture, as the paper will find it
     tg.drawImage(ink, 0, 0);
     tg.globalCompositeOperation = "destination-out";
     for (const o of laid) { // things in the way keep the ink off the paper; a magazine page only holds some of it back
@@ -307,74 +276,88 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
     ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = style; ctx.lineCap = "round"; ctx.lineWidth = wide / pw * CW;
     ctx.beginPath(); ctx.moveTo((a.x / pw + 0.5) * CW, (a.z / ph + 0.5) * CH); ctx.lineTo((b.x / pw + 0.5) * CW, (b.z / ph + 0.5) * CH); ctx.stroke(); ctx.restore();
   };
-  /** One pass of the roller over wet ink. Ink is a material: wherever roller and surface touch, each gives the other
-   *  some of what it carries, until both hold the same thin film. The roller's skin is kept bit by bit, so what it
-   *  lifts from a blob it lays down again one turn later, in the same stripe; two colours rolled together streak, then
-   *  marble, then become a third, as pigments do; a loaded roller leaves its film on a bare plate and runs dry doing
-   *  it; and wherever it has been, the ink is left pulled up into fine points. */
-  const lin = (v: number) => Math.pow(v / 255, 2.2), out = (v: number) => Math.round(255 * Math.pow(v, 1 / 2.2));
-  const pebbles = (() => { // smooth noise, a millimetre or so across, for the skin a roller leaves
-    const n = 128, a = new Float32Array(n * n), b = new Float32Array(n * n);
-    for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let s = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) s += a[((y + j + n) % n) * n + (x + i + n) % n] * (i || j ? 0.6 : 1); b[y * n + x] = s / 2.6; }
-    return b;
-  })();
-  const bare = [0.012, 0.012, 0.013];
+  /** One pass of the roller over wet ink.
+   *  Where roller and surface meet, the ink on both becomes one film and splits again, half to each: that is all a
+   *  nip does (Abbott, Printing Science). Only so much passes under a roller; the rest is pushed ahead as a bank,
+   *  spreads along the roller and is laid down further on. So a heap from the knife is flattened and carried, what
+   *  the roller lifts it lays down again a turn later, two colours meet in thinner and thinner layers until they are
+   *  one, and a loaded roller leaves half its film on a bare plate with every pass. The ink is left pulled up into
+   *  points, coarse where it is thick, fine where it is thin. */
+  const NIP = 1.7, t = new Float32Array(INK), tmp = [0, 0, 0, 0], bare = [0.012, 0.012, 0.013];
+  const lin = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
   const showSkin = () => {
-    const img = skinCtx.createImageData(AROUND, ACROSS), d = img.data;
+    const w = skinPic.width, h = skinPic.height, img = skinCtx.createImageData(w, h), d = img.data;
     let sum = 0;
-    for (let c = 0; c < CELLS; c++) { const k = Math.min(1, skin.load[c] * 2.5); sum += skin.load[c]; for (let j = 0; j < 3; j++) d[c * 4 + j] = out(bare[j] + (skin.rgb[c * 3 + j] - bare[j]) * k); d[c * 4 + 3] = 255; }
+    for (let c = INK - 1; c < skin.ink.length; c += INK) sum += skin.ink[c];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const c = (Math.min(ACROSS - 1, y * SK) * AROUND + Math.min(AROUND - 1, x * SK)) * INK, i = (y * w + x) * 4;
+      look(skin.ink, c, tmp);
+      for (let k = 0; k < 3; k++) d[i + k] = 255 * lin(Math.min(1, tmp[k] + bare[k] * (1 - tmp[3])));
+      d[i + 3] = 255;
+    }
     skinCtx.putImageData(img, 0, 0); skinTex.needsUpdate = true;
     tool.load = sum / CELLS;
   };
-  const cleanRoller = () => { skin.load.fill(0); skin.rgb.fill(0.03); showSkin(); };
+  const cleanRoller = () => { skin.ink.fill(0); skin.bank.fill(0); showSkin(); };
   const roll = (f: Surface, a: THREE.Vector3, b: THREE.Vector3) => {
     const ax = (a.x / f.w + 0.5) * f.cw, ay = (a.z / f.h + 0.5) * f.ch, bx = (b.x / f.w + 0.5) * f.cw, by = (b.z / f.h + 0.5) * f.ch, len = Math.hypot(bx - ax, by - ay);
     if (len < 0.5) return;
-    const half = 0.05 / f.w * f.cw, ux = (bx - ax) / len, uy = (by - ay) / len, pad = half + 2, way = uy >= 0 ? 1 : -1;
-    const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - pad)), y0 = Math.max(0, Math.floor(Math.min(ay, by) - pad)), x1 = Math.min(f.cw, Math.ceil(Math.max(ax, bx) + pad)), y1 = Math.min(f.ch, Math.ceil(Math.max(ay, by) + pad));
-    if (x1 <= x0 || y1 <= y0) return;
-    const img = f.ctx.getImageData(x0, y0, x1 - x0, y1 - y0), d = img.data, unit = f.px / CELL; // one pixel of film, as a share of what one bit of the skin holds
-    const perPx = f.w / f.cw / CIRC * AROUND, ox = Math.floor(Math.random() * 128), oy = Math.floor(Math.random() * 128);
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-      const rx = x + 0.5 - ax, ry = y + 0.5 - ay, along = rx * ux + ry * uy, across = (-rx * uy + ry * ux) * way;
-      if (along < 0 || along > len || Math.abs(across) > half) continue;
-      const around = Math.floor(skin.turn + way * along * perPx + Math.random() - 0.5), c = Math.max(0, Math.min(ACROSS - 1, Math.floor((across / half * 0.5 + 0.5) * ACROSS + Math.random() - 0.5))) * AROUND + ((around % AROUND) + AROUND) % AROUND, c3 = c * 3;
-      const at = y * f.cw + x, i = ((y - y0) * (x1 - x0) + (x - x0)) * 4, has = f.amt[at], load = skin.load[c];
-      const touch = Math.min(1, (half - Math.abs(across)) / (half * 0.16)); // the ends of a roller bear less
-      let next = has + (load * (0.92 + Math.random() * 0.16) - has) * f.give * touch; // toward the same film on both
-      if (next < has) next = has - Math.min(has - next, 6, Math.max(0, HOLDS - load) / unit); // a roller only lifts so much from a pile in one turn
-      else next = has + Math.min(next - has, load / unit);
-      // Where the two films meet they become one and split again, so each side leaves with some of the other's colour.
-      if (has < 0.01) { if (next > has) for (let k = 0; k < 3; k++) d[i + k] = out(skin.rgb[c3 + k]); }
-      else if (load < 0.01) { const share = Math.min(0.95, (has - next) * unit / 0.01); for (let k = 0; k < 3; k++) skin.rgb[c3 + k] = Math.exp((1 - share) * Math.log(skin.rgb[c3 + k]) + share * Math.log(Math.max(0.02, lin(d[i + k])))); }
-      else {
-        const mine = Math.min(has, 3) / (Math.min(has, 3) + Math.min(load, 3)), onto = 0.7 * (1 - mine) * touch, back = Math.min(0.6, 0.7 * mine * unit * Math.min(4, has / Math.max(0.05, load)));
-        for (let k = 0; k < 3; k++) { const here = Math.log(Math.max(0.02, lin(d[i + k]))), there = Math.log(skin.rgb[c3 + k]); d[i + k] = out(Math.exp(here + (there - here) * onto)); skin.rgb[c3 + k] = Math.exp(there + (here - there) * back); }
+    const ux = (bx - ax) / len, uy = (by - ay) / len, way = uy >= 0 ? 1 : -1, px = -uy * way, py = ux * way, film = f.film, A = film.a, B = film.b, bank = skin.bank, ink = skin.ink;
+    const steps = Math.ceil(len * 2), step = len / steps; // half a texel at a time, so that no texel is stepped over
+    for (let s = 0; s < steps; s++) {
+      const cx = ax + ux * (s + 0.5) * step, cy = ay + uy * (s + 0.5) * step, around = (((Math.floor(skin.turn + way * (s + 0.5) * step) % AROUND) + AROUND) % AROUND);
+      for (let j = 0; j < ACROSS; j++) {
+        const off = j - ACROSS / 2 + 0.5, x = Math.round(cx + px * off - 0.5), y = Math.round(cy + py * off - 0.5);
+        if (x < 0 || y < 0 || x >= f.cw || y >= f.ch) continue; // hanging over the edge of the glass
+        const at = y * f.cw + x, i = at * 4, c = (j * AROUND + around) * INK, k = j * INK;
+        const touch = Math.min(1, (ACROSS / 2 - Math.abs(off)) / 5); // the ends of a roller bear less
+        // all the ink that meets here
+        t[0] = A[i] + ink[c] + bank[k]; t[1] = A[i + 1] + ink[c + 1] + bank[k + 1]; t[2] = A[i + 2] + ink[c + 2] + bank[k + 2]; t[3] = A[i + 3] + ink[c + 3] + bank[k + 3];
+        t[4] = B[i] + ink[c + 4] + bank[k + 4]; t[5] = B[i + 1] + ink[c + 5] + bank[k + 5]; t[6] = B[i + 2] + ink[c + 6] + bank[k + 6]; t[7] = B[i + 3] + ink[c + 7] + bank[k + 7];
+        const all = t[7];
+        if (all < 1e-5) continue;
+        const pass = Math.min(1, 2 * NIP / all), half = 0.5 * pass * touch, keep = 1 - touch; // what is not touched stays as it was
+        const rest = 1 - pass; // what does not fit under the roller goes on ahead
+        for (let n = 0; n < 4; n++) {
+          const sa = A[i + n], sb = B[i + n], ra = ink[c + n], rb = ink[c + n + 4], ka = bank[k + n], kb = bank[k + n + 4];
+          A[i + n] = sa * keep + t[n] * half; B[i + n] = sb * keep + t[n + 4] * half;
+          ink[c + n] = ra * keep + t[n] * half; ink[c + n + 4] = rb * keep + t[n + 4] * half;
+          bank[k + n] = ka * keep + t[n] * rest * touch; bank[k + n + 4] = kb * keep + t[n + 4] * rest * touch;
+        }
+        const left = B[i + 3];
+        film.skin[at] = left < 0.02 ? 0 : Math.min(255, 70 + 150 * Math.min(1, left / NIP)); // thicker ink, coarser points
       }
-      skin.load[c] = Math.max(0, Math.min(HOLDS, load - (next - has) * unit));
-      f.amt[at] = next;
-      // the skin it leaves: fine points on a thin film, coarse ones where there is too much ink
-      f.bump[at] = next < 0.02 ? 0 : pebbles[((y + oy) & 127) * 128 + ((x + ox) & 127)] * (0.07 + 0.2 * Math.min(1, next / 1.5) + 0.3 * Math.min(1, Math.max(0, next - 3) / 20));
-      d[i + 3] = seen(next);
+      // the bank spreads along the roller as it is pushed
+      for (let n = 0; n < INK; n++) { let prev = bank[n]; for (let j = 1; j < ACROSS - 1; j++) { const k = j * INK + n, here = bank[k], next = bank[k + INK]; bank[k] = here + 0.22 * (prev + next - 2 * here); prev = here; } }
     }
-    skin.turn += way * len * perPx;
-    f.ctx.putImageData(img, x0, y0);
-    f.tex.needsUpdate = true;
-    relief(f, x0, y0, x1, y1);
+    skin.turn += way * len;
+    tool.way.set(ux, uy); tool.at.set(bx, by);
+    film.changed();
     showSkin();
+  };
+  /** The roller comes off the surface: the bank it was pushing is left where it stopped, as a ridge. */
+  const setDown = (f: Surface) => {
+    const ux = tool.way.x, uy = tool.way.y, way = uy >= 0 ? 1 : -1, px = -uy * way, py = ux * way, bank = skin.bank;
+    for (let j = 0; j < ACROSS; j++) {
+      const off = j - ACROSS / 2 + 0.5, x = Math.round(tool.at.x + px * off + ux * 1.5 - 0.5), y = Math.round(tool.at.y + py * off + uy * 1.5 - 0.5), k = j * INK;
+      if (bank[k + INK - 1] < 1e-5 || x < 0 || y < 0 || x >= f.cw || y >= f.ch) continue;
+      const i = (y * f.cw + x) * 4;
+      for (let n = 0; n < 4; n++) { f.film.a[i + n] += bank[k + n]; f.film.b[i + n] += bank[k + n + 4]; }
+    }
+    bank.fill(0);
+    f.film.changed();
   };
   /** A knife-load of ink wiped off onto the slab: a heap where the knife lands, a ridged smear trailing from it, a lip
    *  where the blade lifts. from and to are how far along the wipe this call lays (0 to 1), so it can follow the knife. */
-  interface Wipe { cx: number; cy: number; ux: number; uy: number; len: number; wide: number; rgb: number[]; phase: number[] }
+  interface Wipe { cx: number; cy: number; ux: number; uy: number; len: number; wide: number; ink: Float32Array; phase: number[] }
   const wipe = (hex: string): Wipe => {
-    const c = new THREE.Color(hex), turn = -0.5 + Math.random() * 1.0 + (Math.random() < 0.5 ? Math.PI : 0), len = 110 + Math.random() * 40;
-    return { cx: (0.26 + Math.random() * 0.48) * SCW, cy: (0.3 + Math.random() * 0.4) * SCH, ux: Math.cos(turn), uy: Math.sin(turn), len, wide: 20 + Math.random() * 6, rgb: [out(Math.max(0.02, c.r)), out(Math.max(0.02, c.g)), out(Math.max(0.02, c.b))], phase: Array.from({ length: 6 }, () => Math.random() * 6.28) };
+    const turn = -0.5 + Math.random() * 1.0 + (Math.random() < 0.5 ? Math.PI : 0), len = 110 + Math.random() * 40;
+    return { cx: (0.26 + Math.random() * 0.48) * SCW, cy: (0.3 + Math.random() * 0.4) * SCH, ux: Math.cos(turn), uy: Math.sin(turn), len, wide: 20 + Math.random() * 6, ink: inkOf(hex), phase: Array.from({ length: 6 }, () => Math.random() * 6.28) };
   };
   const smear = (w: Wipe, from: number, to: number) => {
     const sx = w.cx - w.ux * w.len / 2, sy = w.cy - w.uy * w.len / 2, r = w.len / 2 + w.wide + 20;
     const x0 = Math.max(0, Math.floor(w.cx - r)), y0 = Math.max(0, Math.floor(w.cy - r)), x1 = Math.min(SCW, Math.ceil(w.cx + r)), y1 = Math.min(SCH, Math.ceil(w.cy + r));
-    const img = slabCtx.getImageData(x0, y0, x1 - x0, y1 - y0), d = img.data, P = w.phase;
+    const P = w.phase;
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
       const rx = x + 0.5 - sx, ry = y + 0.5 - sy, s = rx * w.ux + ry * w.uy, t = -rx * w.uy + ry * w.ux;
       if (s < w.len * from - (from === 0 ? 30 : 0) || s >= w.len * to + (to === 1 ? 8 : 0)) continue;
@@ -387,14 +370,10 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
         thick = Math.max(thick, (along * comb + side + lip) * Math.min(1, (edge - Math.abs(t)) / 1.5) * Math.min(1, (w.len + 4 - s) / 2));
       }
       if (thick < 0.05) continue;
-      const at = y * SCW + x, i = ((y - y0) * (x1 - x0) + (x - x0)) * 4, has = onSlab.amt[at], share = thick / (thick + has);
-      for (let k = 0; k < 3; k++) d[i + k] = has < 0.01 ? w.rgb[k] : out(Math.exp((1 - share) * Math.log(Math.max(0.02, lin(d[i + k]))) + share * Math.log(lin(w.rgb[k]))));
-      onSlab.amt[at] = has + thick; onSlab.bump[at] = 0;
-      d[i + 3] = seen(onSlab.amt[at]);
+      const at = y * SCW + x;
+      slabFilm.add(at, w.ink, thick); slabFilm.skin[at] = 0; // smooth as the blade left it
     }
-    slabCtx.putImageData(img, x0, y0);
-    slabTex.needsUpdate = true;
-    relief(onSlab, x0, y0, x1, y1);
+    slabFilm.changed();
   };
   /* the palette knife that brings ink from a jar to the slab */
   const knife = new THREE.Group(), knifeRest = new THREE.Vector3(-0.66, 0.004, 0.06);
@@ -459,7 +438,7 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
         }
         if (tool.held && tool.last && tool.on) {
           const at = tool.on === onSlab ? sp : p, base = tool.on === onSlab ? S : P, top = tool.on === onSlab ? 0.007 : thick;
-          if (type === "up") { tool.held = false; tool.last = null; hiss("roll", 0); q.inked = cover(onPlateInk); q.slab = cover(onSlab); if (q.inked > 0.12) lean(false); refresh(); return; }
+          if (type === "up") { setDown(tool.on); tool.held = false; tool.last = null; hiss("roll", 0); q.inked = cover(onPlateInk); q.slab = cover(onSlab); if (q.inked > 0.12) lean(false); refresh(); return; }
           const d = at.distanceTo(tool.last);
           if (d > 0.004) {
             roll(tool.on, tool.last, at);
