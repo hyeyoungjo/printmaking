@@ -123,6 +123,7 @@ export class Game {
     };
     on(document, "keydown", (e) => this.key(e, true));
     on(document, "keyup", (e) => this.key(e, false));
+    on(window as unknown as Document, "blur", () => this.keys.clear()); // a key held while switching away would walk forever
     on(document, "pointerlockchange", () => this.setHud({ locked: document.pointerLockElement === canvas }));
     on(document, "pointerlockerror", () => { this.noLock = true; });
     on(canvas, "pointerdown", (e) => this.down(e));
@@ -235,8 +236,10 @@ export class Game {
 
   private key(e: KeyboardEvent, down: boolean) {
     if ((e.target as HTMLElement).tagName === "INPUT") return;
-    const k = e.key.toLowerCase();
+    // By where the key is, not what it types: with a Korean (or any other) layout, W types something else.
+    const k = e.code.startsWith("Key") ? e.code.slice(3).toLowerCase() : e.code.startsWith("Shift") ? "shift" : e.code === "NumpadEnter" ? "enter" : e.code.toLowerCase();
     if (down) this.keys.add(k); else this.keys.delete(k);
+    if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "space"].includes(k)) e.preventDefault();
     if (!down) return;
     this.wake();
     if (k === "e" || k === "enter") this.use();
