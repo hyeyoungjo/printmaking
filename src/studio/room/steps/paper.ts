@@ -161,7 +161,7 @@ export function setupPaper(game: Game, room: Room, films: Films, onTake: (sheet:
       sfx.paper();
       game.carry(sheet.mesh);
       onTake(sheet);
-      game.setHud({ objective: "Coat the paper in the darkroom, behind the curtain" });
+      game.setHud({ objective: "Take the paper where it is needed: the darkroom, the plexiglass or the gel plate" });
       game.stepBack();
     },
   };

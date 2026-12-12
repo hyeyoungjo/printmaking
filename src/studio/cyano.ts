@@ -775,7 +775,12 @@ void main() {
       },
     });
   }
-  return { take };
+  return {
+    take,
+    /** Paper in the hand that nothing has been done to yet: another process may have it. */
+    blank: () => (q.where === "hand" && q.sheet.stage === "blank" ? q.sheet : null),
+    release: () => { if (none) { q.sheet = none; q.where = "none"; } },
+  };
 }
 
 /** The printed transparency: black ink on clear plastic, with a faint sheen. */

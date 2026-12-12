@@ -113,13 +113,26 @@ export function press(m: Mats) {
     feltAim.scale.set(up > 0.5 ? 0.45 : 0.95, up > 0.5 ? 3 : 1, 1);
   };
   pose();
+  /** For a plate brought to be printed: `job` takes over the wheel until the print is made. */
+  const ctl = {
+    bed, plateAt: new THREE.Vector3(-0.08, BED.t / 2 + 0.0005, 0), // on the bed, under where the felts lie
+    job: null as null | (() => void), // called when the bed has gone through and come back
+    felts: (_to: number, _done?: () => void) => {}, busy: () => false,
+  };
   const use = (game: Game) => {
     let busy = false;
     const ease = (k: number) => k * k * (3 - 2 * k), done = () => { busy = false; game.world.relight(); game.wake(); };
-    const lift = (to: number, then = done) => { const from = up; busy = true; sfx.cloth(); game.tween(0.9, (k) => { up = from + (to - from) * ease(k); pose(); }, then); };
-    const turn = () => { const from = run, to = run > 0.5 ? 0 : 1; busy = true; sfx.drawer(); game.tween(3.4, (k) => { run = from + (to - from) * ease(k); pose(); }, done); };
-    game.add({ obj: wheelAim, reach: 2, label: () => (busy ? null : "Turn the wheel"), use: () => (up > 0 ? lift(0, turn) : turn()) });
-    game.add({ obj: feltAim, reach: 2, label: () => (busy || run > 0.01 ? null : up > 0.5 ? "Lay the felts down" : "Lift the felts"), use: () => lift(up > 0.5 ? 0 : 1) });
+    const lift = (to: number, then = done) => { const from = up; busy = true; sfx.cloth(); game.tween(0.9, (k) => { up = from + (to - from) * ease(k); pose(); }, () => { busy = false; then(); }); };
+    const go = (to: number, then = done) => { const from = run; busy = true; sfx.drawer(); game.tween(3.2, (k) => { run = from + (to - from) * ease(k); pose(); }, () => { busy = false; then(); }); };
+    const turn = () => {
+      if (ctl.job) { const job = ctl.job; ctl.job = null; go(1, () => go(0, () => lift(1, () => { done(); job(); }))); return; } // through, back, and the felts thrown over
+      go(run > 0.5 ? 0 : 1);
+    };
+    ctl.felts = (to, then) => lift(to, () => { done(); then?.(); });
+    ctl.busy = () => busy;
+    game.add({ obj: wheelAim, reach: 2.4, label: () => (busy ? null : "Turn the wheel"), use: () => (up > 0 ? lift(0, turn) : turn()) });
+    game.add({ obj: feltAim, reach: 2, label: () => (busy || run > 0.01 || ctl.job ? null : up > 0.5 ? "Lay the felts down" : "Lift the felts"), use: () => lift(up > 0.5 ? 0 : 1) });
   };
-  return { group, use };
+  return { group, use, ctl };
 }
+export type PressControl = ReturnType<typeof press>["ctl"];

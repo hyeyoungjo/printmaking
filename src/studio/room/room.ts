@@ -10,7 +10,7 @@ import { mirror } from "./mirror";
 import { stand } from "./models";
 import { Movers } from "./movers";
 import { flatirons, photoView } from "./outside";
-import { press } from "./press";
+import { press, type PressControl } from "./press";
 import type { Game } from "../game";
 import { LightProbeGridWebGL } from "three/addons/lighting/LightProbeGridWebGL.js";
 import { bothSides } from "./zone";
@@ -24,6 +24,7 @@ export interface Room extends World {
   use: (game: Game) => void;
   movers: Movers;
   uvLamp: (on: number) => void;
+  press: { ctl: PressControl; at: THREE.Vector3 };
   m: Mats;
   /** The middle of an item's top, and which way it faces. */
   spot: (id: string) => { x: number; z: number; ry: number; w: number; d: number };
@@ -96,6 +97,8 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   const spot = (id: string) => { const i = ITEMS[id]; return { x: wx(i.x + i.w / 2), z: wz(i.y + i.d / 2), ry: turnOf(i.front), w: i.front % 2 ? i.d : i.w, d: i.front % 2 ? i.w : i.d }; };
   /** Puts small things on an item: x along it, z toward you, from the middle of its top. */
   const on = (id: string, make: () => void) => { const s = spot(id); k.place(s.x, s.z, s.ry, make, TOP); };
+  let pressCtl: PressControl | null = null;
+  const pressAt = new THREE.Vector3();
   const models: Promise<unknown>[] = [], mirrors: THREE.Object3D[] = [], uses: ((g: Game) => void)[] = [(g) => movers.use(g)];
   models.push(view);
   for (const [id, it] of Object.entries(ITEMS)) {
@@ -127,7 +130,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
         for (const a of [-1, 1]) for (const b of [-1, 1]) k.cyl(0.011, 0.4, m.paintedSteel, a * (s.w / 2 - 0.05), 0.2, s.d / 2 - 0.16 + b * 0.11);
       }
     });
-    if (it.kind === "press") { const p = press(m); p.group.position.set(s.x, 0, s.z); p.group.rotation.y = s.ry; add(p.group); uses.push(p.use); }
+    if (it.kind === "press") { const p = press(m); p.group.position.set(s.x, 0, s.z); p.group.rotation.y = s.ry; add(p.group); uses.push(p.use); pressCtl = p.ctl; pressAt.set(s.x, 0, s.z); }
     if (it.kind === "mirror") {
       const g = mirror(s.w - 0.05, 1.8);
       g.position.set(s.x - s.d / 2 + 0.027, 1.03, s.z);
@@ -157,7 +160,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
     k.box(0.95, 0.012, 0.6, m.towel, 0.15, 0.006, 0.02, { r: 0.006 });
   });
   on("soak", () => pump(k, m, 0.95, 0, -0.31));
-  on("silk", () => towelRoll(k, m, -0.8, 0, -0.32)); on("gel", () => towelRoll(k, m, 0.76, 0, -0.3)); on("plexi", () => towels(k, m, 0.68, 0, -0.26, 4));
+  on("silk", () => towelRoll(k, m, -0.8, 0, -0.32)); on("gel", () => towelRoll(k, m, 0.76, 0, -0.3)); on("plexi", () => towels(k, m, 0.7, 0, -0.31, 4));
   on("chem", () => { for (let i = 0; i < 5; i++) bottle(k, m.amber, i % 2 ? m.white : m.black, -0.6 + i * 0.12, 0, -0.2, i > 2 ? 1.25 : 1); towels(k, m, 0.55, 0, -0.1, 4); });
   const em = spot("emulsion");
   models.push(stand(scene, "fan", { h: 0.42 }, em.x + 0.62, TOP, em.z + 0.05, Math.PI - 0.5));
@@ -197,7 +200,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   for (const i of [0, 2]) models.push(stand(scene, "apron", { h: 1.12 }, X0 + 0.06, 0.63, hooks.z + hooks.w / 2 - hooks.w * (i + 0.5) / 4, Math.PI / 2));
   // plants and textures for the plexiglass plate, in their boxes
   const plexi = spot("plexi");
-  models.push(stand(scene, "boxplants", { w: 0.36 }, plexi.x - 0.1, TOP, plexi.z + 0.2, Math.PI, true), stand(scene, "boxtextures", { w: 0.36 }, plexi.x + 0.32, TOP, plexi.z + 0.2, Math.PI, true));
+  models.push(stand(scene, "boxplants", { w: 0.3 }, plexi.x - 0.1, TOP, plexi.z + 0.31, Math.PI, true), stand(scene, "boxtextures", { w: 0.3 }, plexi.x + 0.25, TOP, plexi.z + 0.31, Math.PI, true));
 
   /* light: the day from the right, lines of LED above, and red behind the curtain */
   add(new THREE.HemisphereLight("#f1f5ff", "#d6cfc5", 0.22));
@@ -303,7 +306,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   const old = { wood: m.birch, woodDark: m.plinth, steel: m.steel, white: m.white, black: m.black, glass: m.glass, cork: m.birch, enamel: m.paintedSteel };
   return {
     scene, solids, floors, mats: old, sun, blind: new THREE.Object3D(), clock: { minute: new THREE.Object3D(), hour: new THREE.Object3D() }, apron: new THREE.Group(),
-    table: () => new THREE.Group(), named: (at, from) => at.z > Z1 === from.z > Z1 && Math.hypot(at.x - from.x, at.z - from.z) < 3.2, relight: () => { renderer.shadowMap.needsUpdate = true; }, tick, ready: Promise.all(models).then(reflect), use: (g) => uses.forEach((f) => f(g)), movers, m, spot, uvLamp,
+    table: () => new THREE.Group(), named: (at, from) => at.z > Z1 === from.z > Z1 && Math.hypot(at.x - from.x, at.z - from.z) < 3.2, relight: () => { renderer.shadowMap.needsUpdate = true; }, tick, ready: Promise.all(models).then(reflect), use: (g) => uses.forEach((f) => f(g)), movers, m, spot, uvLamp, press: { ctl: pressCtl!, at: pressAt },
   };
 }
 

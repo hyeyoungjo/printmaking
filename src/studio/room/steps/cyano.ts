@@ -10,6 +10,7 @@ import { RACK, TOP } from "../furniture";
 import { wz } from "../plan";
 import type { Room } from "../room";
 import { setupPaper } from "./paper";
+import { setupMonotype, type PaperSource } from "./mono";
 
 /** A group that carries one station from where it was written to where it stands here. */
 function zone(game: Game, M: THREE.Matrix4, turn: number): Zone {
@@ -88,6 +89,13 @@ export function setupRoomCyanotype(game: Game, room: Room, films: Films) {
   setupScreenPrint(game, films, pocket, rack, { zones: silkZones, words: {
     "Carry the screen to the drawers to dry": "Carry the screen to the dark rack to dry", "Dry the screen flat, in the dark drawers": "Dry the screen flat on the rack in the darkroom", "Expose the screen on the light table, over your film": "Expose the screen on the UV unit, over your film",
   } });
+  /* the two monotypes take the same torn paper */
+  const source: PaperSource = {
+    has: () => !!cy.blank(),
+    take: () => { const sheet = cy.blank(); if (!sheet) return null; const size = { w: sheet.w, h: sheet.h }; cy.release(); sheet.mesh.removeFromParent(); sheet.dispose(); paper.again(); return size; },
+  };
+  setupMonotype(game, room, "plexi", films.aspect, source, rack);
+  setupMonotype(game, room, "gel", films.aspect, source, rack);
   game.setHud({ objective: "Print your film at the desk" });
   return cy;
 }
