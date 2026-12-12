@@ -151,7 +151,7 @@ export function buildWorld(renderer: THREE.WebGLRenderer): World {
   table(-2.75, z0, -1.55, z0 + 0.68, std("#4a4d50", 0.7));
   const drawers = new THREE.Group();
   drawers.add(box(0.6, 0.86, 0.95, std("#6d7472", 0.5, 0.4), 0, 0.43, 0));
-  for (let i = 0; i < 4; i++) { // the top one is real: it slides (see cyano.ts)
+  for (let i = 0; i < 3; i++) { // the top two are real: they slide (see cyano.ts and silk.ts)
     drawers.add(box(0.02, 0.13, 0.89, std("#7c8482", 0.45, 0.4), 0.3, 0.12 + i * 0.158, 0, false));
     drawers.add(box(0.025, 0.02, 0.22, mats.steel, 0.32, 0.12 + i * 0.158, 0, false));
   }

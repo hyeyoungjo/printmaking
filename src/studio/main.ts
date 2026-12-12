@@ -4,10 +4,15 @@ import { sfx } from "./audio";
 import { setupCyanotype } from "./cyano";
 import { loadFilms } from "./film";
 import { Game } from "./game";
+import { setupScreenPrint } from "./silk";
+
+/** The films, once printed: in the apron pocket unless one is lying in a frame. */
+export interface Pocket { neg: boolean; pos: boolean; show: () => void }
 
 export function startStudio(canvas: HTMLCanvasElement, projectId?: string) {
   const game = new Game(canvas);
   const state = { apron: false };
+  const pocket: Pocket = { neg: false, pos: false, show: () => game.setHud({ items: [pocket.neg && "Negative film", pocket.pos && "Positive film"].filter((x): x is string => !!x) }) };
 
   // Nothing wet is touched before the apron is on.
   const { apron } = game.world;
@@ -35,6 +40,6 @@ export function startStudio(canvas: HTMLCanvasElement, projectId?: string) {
     },
   });
   game.setHud({ objective: "Put on an apron" });
-  const ready = loadFilms(projectId).then((films) => { setupCyanotype(game, films, () => state.apron); game.world.relight(); game.wake(1); });
+  const ready = loadFilms(projectId).then((films) => { setupCyanotype(game, films, () => state.apron, pocket); setupScreenPrint(game, films, () => state.apron, pocket); game.world.relight(); game.wake(1); });
   return { game, ready };
 }

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { hiss, sfx } from "./audio";
 import { inkOnClear, type Films } from "./film";
 import type { Game, Station } from "./game";
+import type { Pocket } from "./main";
 import { Sheet } from "./sheet";
 import { Field, NOISE, SHEET_GLSL, canFloat, wavePass } from "./sim";
 import { FONT, label } from "./textures";
@@ -21,18 +22,17 @@ function spot(parent: THREE.Object3D, x: number, y: number, z: number, yaw = 0) 
   return flat;
 }
 
-export function setupCyanotype(game: Game, films: Films, worn: () => boolean) {
+export function setupCyanotype(game: Game, films: Films, worn: () => boolean, pocket: Pocket) {
   const { scene, mats } = game.world, r = game.renderer;
   const filmTex = new THREE.CanvasTexture(films.negative);
   const q = {
-    film: false, // in the apron pocket
     where: "table" as "table" | "hand" | "drawer" | "frame" | "tray" | "held" | "line",
     sheet: null as unknown as Sheet,
     hung: [] as Sheet[],
   };
   const goal = (objective: string) => game.setHud({ objective });
   const need = (text: string | null) => (text === null ? null : worn() ? text : "Put on an apron first");
-  const items = () => game.setHud({ items: q.film ? ["Film"] : [] });
+  const items = pocket.show;
 
   /* ---------- the desk: the design, and the printer that puts it on film ---------- */
   {
@@ -80,7 +80,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean) {
         } else if (state === "ready") {
           state = "taken";
           sfx.paper();
-          game.give(sheetFilm, game.hand, v3(0.05, -0.5, -0.3), new THREE.Euler(-1.2, 0, 0), 0.5, 0.45, () => { sheetFilm.visible = false; q.film = true; items(); goal("Coat a sheet of paper in the dark corner"); });
+          game.give(sheetFilm, game.hand, v3(0.05, -0.5, -0.3), new THREE.Euler(-1.2, 0, 0), 0.5, 0.45, () => { sheetFilm.visible = false; pocket.neg = pocket.pos = true; items(); goal("In the dark corner: coat paper for a cyanotype, or a screen for a screen print"); });
         }
       },
     });
@@ -365,7 +365,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean) {
     game.stand(base, frame, () => need(q.where === "hand" && q.sheet.stage === "dry" ? "Put the paper in the contact frame" : q.where === "frame" ? "Go to the contact frame" : null));
     const stepLabel = () => {
       if (game.station !== frame || q.where !== "frame" || f.moving) return null;
-      if (f.minutes === 0 && !f.film) return q.film ? "Lay the film on the paper" : "You need your film: print it at the desk";
+      if (f.minutes === 0 && !f.film) return pocket.neg ? "Lay the film on the paper" : "You need your film: print it at the desk";
       if (!f.closed && f.minutes === 0) return "Close the glass";
       if (f.closed && f.blind < 0.5 && f.minutes > 0) return "Open the frame";
       if (!f.closed && f.minutes > 0) return "Take the print";
@@ -376,7 +376,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean) {
       use: () => {
         const what = stepLabel();
         if (what === "Lay the film on the paper") {
-          f.film = true; q.film = false; items();
+          f.film = true; pocket.neg = false; items();
           film.visible = true;
           film.position.set(0, -0.5, 0.3);
           sfx.paper();
@@ -386,7 +386,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean) {
           f.moving = true;
           game.tween(0.5, (k) => { hinge.rotation.x = -1.25 * (shut ? 1 - k : k); }, () => {
             f.closed = shut; f.moving = false; sfx.glass();
-            if (!shut && f.film) { f.film = false; film.visible = false; q.film = true; items(); }
+            if (!shut && f.film) { f.film = false; film.visible = false; pocket.neg = true; items(); }
             game.refreshHint();
           });
         } else if (what === "Take the print") {
@@ -442,7 +442,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean) {
     const h2o2 = new THREE.Group();
     h2o2.add(cyl(0.035, 0.14, std("#5a3414", 0.25), 0, 0.07, 0));
     h2o2.add(cyl(0.016, 0.03, mats.white, 0, 0.155, 0));
-    h2o2.position.set(cx + 1.0, bottomY, cz - 0.18);
+    h2o2.position.set(cx + 0.31, bottomY, cz - 0.2);
     scene.add(h2o2);
     // the tap
     const tap = new THREE.Group();

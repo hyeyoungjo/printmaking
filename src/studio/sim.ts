@@ -82,7 +82,7 @@ export function canFloat(r: THREE.WebGLRenderer) {
 
 /** A flat brush drawn from `a` to `b`. Its bristles hold uneven amounts, and it runs dry. */
 export const brushPass = () => new Pass(/* glsl */ `
-varying vec2 vUv; uniform sampler2D prev; uniform vec2 a, b, size; uniform float width, load, seed, amount;
+varying vec2 vUv; uniform sampler2D prev; uniform vec2 a, b, size; uniform float width, load, seed, amount, rough;
 ${NOISE}
 void main() {
   vec4 s = texture2D(prev, vUv);
@@ -93,13 +93,13 @@ void main() {
   float inside = step(0.0, along) * step(along, len) * smoothstep(0.0, 0.05, u) * (1.0 - smoothstep(0.95, 1.0, u)); // pieces of one stroke meet without overlapping
   float bundle = vnoise(vec2(u * 46.0, seed * 9.1 + along * 14.0)) * 0.5 + vnoise(vec2(u * 13.0, seed * 3.3 + along * 5.0)) * 0.5; // tufts of hair, shifting as it drags
   float tooth = vnoise(p * 1400.0);
-  float hold = load * 2.4 + 0.12 - bundle * 0.85 - tooth * 0.45 * (1.0 - load); // even while it is full, streaky as it empties
+  float hold = load * 2.4 + 0.12 - (bundle * 0.85 + tooth * 0.45 * (1.0 - load)) * rough; // even while it is full, streaky as it empties
   float dep = smoothstep(0.0, 0.22, hold) * inside * (0.6 + 0.4 * load);
-  dep *= 0.8 + 0.2 * vnoise(vec2(u * 120.0, along * 40.0 + seed)); // every hair leaves its own faint line
+  dep *= 1.0 - 0.2 * rough * vnoise(vec2(u * 120.0, along * 40.0 + seed)); // every hair leaves its own faint line
   dep *= 1.0 + load * 0.3 * smoothstep(0.75, 1.0, abs(u - 0.5) * 2.0); // a loaded brush leaves a ridge at its edges
   float coat = s.r + dep * amount * (1.0 - s.r * 0.9);
   gl_FragColor = vec4(min(coat, 1.0), max(s.g, step(0.03, dep)), s.b, s.a);
-}`, { prev: { value: null }, a: { value: new THREE.Vector2() }, b: { value: new THREE.Vector2() }, size: { value: new THREE.Vector2(1, 1) }, width: { value: 0.07 }, load: { value: 1 }, seed: { value: 0 }, amount: { value: 0.86 } });
+}`, { prev: { value: null }, a: { value: new THREE.Vector2() }, b: { value: new THREE.Vector2() }, size: { value: new THREE.Vector2(1, 1) }, width: { value: 0.07 }, load: { value: 1 }, seed: { value: 0 }, amount: { value: 0.86 }, rough: { value: 1 } });
 
 /** Time passing on a sheet: fresh liquid creeps outward for a moment, wetness leaves at `dry` per second. */
 export const settlePass = () => new Pass(/* glsl */ `
@@ -192,3 +192,47 @@ void main() {
   c *= 1.0 - fresh * 0.02;
   gl_FragColor = vec4(h, v, clamp(c, 0.0, 1.0), 1.0);
 }`, { prev: { value: null }, px: { value: new THREE.Vector2() }, at: { value: new THREE.Vector2(0.5, 0.5) }, pour: { value: new THREE.Vector2(0.5, 0.8) }, push: { value: 0 }, pourPush: { value: 0 }, radius: { value: 0.06 }, dye: { value: 0 }, fresh: { value: 0 }, time: { value: 0 } });
+
+/* ---------- a printing screen ----------
+   r: emulsion in the mesh, g: wet, b: light it has had, a: how much of the emulsion has been washed out. */
+
+/** A jet of water. Emulsion the light never hardened lets go; thin or underexposed emulsion goes with it. */
+export const sprayPass = () => new Pass(/* glsl */ `
+varying vec2 vUv; uniform sampler2D prev; uniform vec2 at, size; uniform float power, radius, tick;
+${NOISE}
+float dith(vec2 p, float t) { p = fract(p * vec2(443.897, 441.423) + t); p += dot(p, p.yx + 19.19); return (fract((p.x + p.y) * p.x) - 0.5) / 255.0; }
+void main() {
+  vec4 s = texture2D(prev, vUv);
+  vec2 d = (vUv - at) * size;
+  float hit = exp(-dot(d, d) / (radius * radius)) + 0.25 * exp(-(d.x * d.x) / (radius * radius * 0.6)) * step(d.y, 0.0) * exp(d.y * 6.0); // and what runs down from it
+  float hard = smoothstep(0.3, 0.62, 1.0 - exp(-6.4 * s.b)) * smoothstep(0.2, 0.5, s.r);
+  s.a = clamp(s.a + power * hit * (1.0 - hard * 0.985) * (0.7 + 0.6 * vnoise(vUv * 60.0)) + dith(vUv, tick), 0.0, 1.0);
+  s.g = max(s.g, min(1.0, hit * 3.0));
+  gl_FragColor = s;
+}`, { prev: { value: null }, at: { value: new THREE.Vector2() }, size: { value: new THREE.Vector2(1, 1) }, power: { value: 0 }, radius: { value: 0.03 }, tick: { value: 0 } });
+
+/** Ink pushed through the open mesh onto the paper below, in the band the blade just crossed. r: ink on the paper. */
+export const printPass = () => new Pass(/* glsl */ `
+varying vec2 vUv; uniform sampler2D prev, mesh; uniform vec4 rect; uniform float lo, hi, transfer, patchy, seed;
+${NOISE}
+void main() {
+  vec4 s = texture2D(prev, vUv);
+  vec2 m = rect.xy + vUv * rect.zw;
+  vec4 ms = texture2D(mesh, m);
+  float open = max(smoothstep(0.3, 0.6, ms.a), 1.0 - smoothstep(0.08, 0.28, ms.r)) * step(0.0, m.x) * step(m.x, 1.0); // bare mesh prints too
+  float band = step(lo, m.y) * (1.0 - step(hi, m.y)); // each piece of the pull ends where the next begins
+  float n = vnoise(vec2(m.x * 260.0, m.y * 30.0 + seed)) * 0.6 + vnoise(m * 90.0 + seed) * 0.4;
+  float t = transfer * (1.0 - patchy * smoothstep(0.3, 0.7, n)) * (0.93 + 0.07 * vnoise(m * 700.0));
+  s.r = min(1.0, s.r + open * band * t * (1.0 - s.r * 0.55));
+  gl_FragColor = s;
+}`, { prev: { value: null }, mesh: { value: null }, rect: { value: new THREE.Vector4(0, 0, 1, 1) }, lo: { value: 0 }, hi: { value: 0 }, transfer: { value: 1 }, patchy: { value: 0 }, seed: { value: 0 } });
+
+/** A screen print as a flat picture, for saving. */
+export const inkPicturePass = () => new Pass(/* glsl */ `
+varying vec2 vUv; uniform sampler2D prev; uniform vec3 paper, ink;
+${NOISE}
+void main() {
+  float c = texture2D(prev, vUv).r;
+  vec3 col = mix(pow(paper, vec3(2.2)), pow(ink, vec3(2.2)) * (0.94 + 0.1 * vnoise(vUv * 500.0)), c) * (0.97 + 0.06 * vnoise(vUv * 700.0));
+  gl_FragColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
+}`, { prev: { value: null }, paper: { value: new THREE.Color("#f4f1e6") }, ink: { value: new THREE.Color("#1f8a4c") } });
