@@ -185,7 +185,7 @@ export function PhotoPanel({ layer, onLook, onNegative, onFlip, onRotate, cutout
   const { look } = layer;
   const busy = cutoutState?.phase === "download" || cutoutState?.phase === "find";
   const { tones, levels } = look;
-  const inColor = !layer.negative && tones.tone === "continuous";
+  const inColor = tones.tone === "continuous";
   const setTones = (patch: Partial<ToneLook>) => onLook({ tones: { ...tones, ...patch } });
   const [openTools, setOpenTools] = useState(lastOpen);
   const fold = (id: Tool) => ({
@@ -288,8 +288,8 @@ export function PhotoPanel({ layer, onLook, onNegative, onFlip, onRotate, cutout
         )}
       </Section>
 
-      <Section title="Saturation" value={inColor ? `${Math.round(look.saturation * 100)}%` : "Black & white"} {...fold("saturation")}>
-        {/* Negatives, dots and solids are always black and white */}
+      <Section title="Saturation" value={inColor && look.saturation > 0 ? `${Math.round(look.saturation * 100)}%` : "Black & white"} {...fold("saturation")}>
+        {/* Dots and solids are always black and white */}
         {inColor && <Slider label="Saturation" value={Math.round(look.saturation * 100)} min={0} max={100}
           ends={["Black & white", "Color"]} fmt={(v) => `${v}%`} onChange={(v) => onLook({ saturation: v / 100 })} />}
         <p className="sub">How light each color prints</p>

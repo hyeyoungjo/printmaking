@@ -24,6 +24,8 @@ export const ui = (page: Page) => ({
   screen: page.getByRole('radio', { name: 'Screen print' }),
   halftone: page.locator('.section-head', { hasText: 'Halftone' }),
   cutout: page.locator('.section-head', { hasText: 'Cutout' }),
+  saturation: page.locator('.section-head', { hasText: 'Saturation' }),
+  saturationBar: page.locator('.panel.right .slider', { hasText: 'Saturation' }).locator('input'),
   lines: page.getByRole('radio', { name: 'Lines' }),
   dots: page.getByRole('radio', { name: 'Dots' }),
   dotSize: page.locator('.slider', { hasText: 'per inch' }).locator('input'),

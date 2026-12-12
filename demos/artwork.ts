@@ -34,7 +34,7 @@ const out: Record<string, string> = await page.evaluate(`(async () => {
     art('Pattern', { type: 'pattern', w: W, h: H, fill: true, spec: { kind: 'custom', size: .4, weight: .4, seed: 1, tile: { layout: 'grid',
       strokes: [{ brush: 'leaves', color: '#000', size: 5, symmetry: '8', points: [[53,44],[55.5,39],[58,34],[62.5,30],[67,26],[68.5,20],[70,14],[66,10.5],[62,7],[57.5,8],[53,9]] }] } } }),
     pattern('Halo', 'mandala', 590, 590, 1, .42, 8, { x: 11, y: 22 }),
-    layer({ name: 'Haru and me', src: photo, maskSrc: mask, negative, look: look(tones ? { tones } : {}), ...head }),
+    layer({ name: 'Haru and me', src: photo, maskSrc: mask, negative, look: look({ ...(tones && { tones }), ...(negative && { saturation: 0 }) }), ...head }),
     art('Garden', { type: 'drawing', w: W, h: H, fill: false, strokes: garden }),
     art('Lace', { type: 'drawing', w: W, h: H, fill: false, strokes: frame }),
   ];

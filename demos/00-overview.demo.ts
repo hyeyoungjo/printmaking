@@ -26,7 +26,7 @@ await record('00-overview', async (d) => {
 
   // Teaser: what it is, what goes in, what comes out
   await d.card('An image editor for printmakers');
-  await d.caption('This is Printmaking, an image editor for printmakers.', 0);
+  await d.caption('This is an image editor for printmakers.', 0);
   await d.waitLine();
   await d.caption('Turn a photo into a design on clear film.', 0);
   await d.on('photo', 330);
@@ -98,6 +98,9 @@ await record('00-overview', async (d) => {
   for (const n of ['Halo', 'Garden', 'Lace']) await eye(n);
   await u.layer('Haru and me').locator('.layer-main').dispatchEvent('click');
   await u.positive.dispatchEvent('click');
+  await u.cutout.dispatchEvent('click'); // folded, so the next tool has room
+  await u.saturation.dispatchEvent('click');
+  await u.saturationBar.fill('100');
   await d.hold(1600);
   d.cutEnd();
   await d.caption('Keep adding layers until it feels right.', 250);
@@ -106,7 +109,15 @@ await record('00-overview', async (d) => {
 
   // Cyanotype
   await d.title('Cyanotype');
-  await d.caption('For cyanotype, switch your photo to negative.', 0);
+  await d.caption('For cyanotype, make your photo black and white, then switch it to negative.', 0);
+  await d.point(u.saturationBar, 'Saturation', 'below');
+  const sat = (await u.saturationBar.boundingBox())!, satY = sat.y + sat.height / 2;
+  await page.mouse.move(sat.x + sat.width - 8, satY, { steps: 14 });
+  await d.on('black', 100);
+  await page.mouse.down();
+  await page.mouse.move(sat.x + 2, satY, { steps: 16 });
+  await page.mouse.up();
+  await d.hold(250);
   await d.press(u.negative, 'negative', 'Negative', 'below');
   await d.waitLine();
   await d.caption('And preview how your print will look.', 0);
@@ -121,7 +132,7 @@ await record('00-overview', async (d) => {
   await d.press(u.screen, 'printing', 'Screen print', 'above');
   await d.press(u.positive, 'positive', 'Positive', 'below');
   await d.waitLine();
-  await u.cutout.dispatchEvent('click'); // folded, so the next tool has room
+  await u.saturation.dispatchEvent('click'); // folded, so the next tool has room
   await d.caption('Then turn the grays into lines or dots, and adjust their size.', 0);
   await d.click(u.halftone, 100);
   await d.press(u.lines, 'lines', 'Lines', 'below');

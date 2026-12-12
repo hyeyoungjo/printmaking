@@ -289,7 +289,7 @@ function flip(c: HTMLCanvasElement) {
 
 export interface Processed {
   film: HTMLCanvasElement; // black and white, as it exposes: the positive or the negative
-  shown: HTMLCanvasElement; // on the workbench: in color, or the negative
+  shown: HTMLCanvasElement; // on the workbench: with the color its saturation leaves, positive or negative
   bounds: Bounds; // the part of the layer that can be seen
   removed: HTMLCanvasElement | null; // what the cutout took away, at screen size only
 }
@@ -306,7 +306,7 @@ export async function layerCanvases(l: PhotoLayer, side = SCREEN_SIDE): Promise<
   const box = (r.alpha || l.art) && side === SCREEN_SIDE ? inkBox(film) : null;
   return {
     bounds: box ? { x: box.x / film.width, y: box.y / film.height, w: box.w / film.width, h: box.h / film.height } : WHOLE,
-    film, shown: l.negative ? film : turn(r.photo),
+    film, shown: turn(l.negative ? negativeOf(r.photo) : r.photo),
     removed: r.alpha && side === SCREEN_SIDE ? turn(removedOverlay(img, r.alpha)) : null,
   };
 }
