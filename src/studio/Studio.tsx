@@ -108,7 +108,7 @@ export default function Studio({ projectId }: { projectId?: string }) {
           )}
         </>
       )}
-      {!ready && <p className="st-later">Getting your film ready</p>}
+      {!ready && <p className="st-later">Opening the studio</p>}
     </div>
   );
 }
