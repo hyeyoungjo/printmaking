@@ -9,7 +9,7 @@ import { materials } from "./materials";
 import { mirror } from "./mirror";
 import { stand } from "./models";
 import { Movers } from "./movers";
-import { flatirons } from "./outside";
+import { flatirons, photoView } from "./outside";
 import { press } from "./press";
 import type { Game } from "../game";
 import { LightProbeGridWebGL } from "three/addons/lighting/LightProbeGridWebGL.js";
@@ -28,7 +28,7 @@ const T = 0.12, H = SIZE.h;
 export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   const scene = new THREE.Scene();
   const m = materials(), k = new Kit(), movers = new Movers(m), solids: Rect[] = [];
-  scene.background = new THREE.Color("#d9d5cc");
+  scene.background = new THREE.Color("#4f8ad2"); // the sky above the view
   renderer.toneMapping = THREE.NeutralToneMapping; // keeps whites white and inks their own color
   renderer.toneMappingExposure = 1;
   const add = <O extends THREE.Object3D>(o: O) => { scene.add(o); return o; };
@@ -80,8 +80,10 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   for (let i = 0; i <= n; i++) k.box(0.07, wh, 0.05, m.paintedSteel, X1 + 0.05, wy, w0 + ((w1 - w0) / n) * i);
   for (const y of [WINDOWS.sill, WINDOWS.top]) k.box(0.07, 0.05, w1 - w0 + 0.05, m.paintedSteel, X1 + 0.05, y, (w0 + w1) / 2);
   k.box(0.2, 0.03, w1 - w0 + 0.1, m.birch, X1 - 0.03, WINDOWS.sill + 0.015, (w0 + w1) / 2);
-  const far = add(flatirons());
-  far.position.x = X1 + 15; far.position.z = (w0 + w1) / 2;
+  // The view: the user's own photograph of the Flatirons, when it is there; a painted one otherwise.
+  const outside = (far: THREE.Mesh, away: number) => { far.position.x = X1 + away; far.position.z = (w0 + w1) / 2; return add(far); };
+  const painted = outside(flatirons(), 15);
+  const view = new Promise<void>((done) => new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}studio-props/outside.jpg`, (t) => { scene.remove(painted); outside(photoView(t, 40, 0.25, 1.5), 24); done(); }, undefined, () => done()));
 
   /* furniture */
   const blocks: Block[] = [];
@@ -90,6 +92,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   /** Puts small things on an item: x along it, z toward you, from the middle of its top. */
   const on = (id: string, make: () => void) => { const s = spot(id); k.place(s.x, s.z, s.ry, make, TOP); };
   const models: Promise<unknown>[] = [], mirrors: THREE.Object3D[] = [], uses: ((g: Game) => void)[] = [(g) => movers.use(g)];
+  models.push(view);
   for (const [id, it] of Object.entries(ITEMS)) {
     const s = spot(id), r = { x0: wx(it.x), z0: wz(it.y), x1: wx(it.x + it.w), z1: wz(it.y + it.d) };
     if (it.kind !== "hooks" && it.kind !== "board") {
@@ -253,7 +256,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
     const p = new THREE.PMREMGenerator(renderer);
     mirrors.forEach((g) => { g.visible = false; });
     renderer.shadowMap.needsUpdate = true;
-    scene.environment = p.fromScene(scene, 0, 0.1, 30, { size: 256, position: v(wx(6.6), 1.9, wz(3.6)) }).texture;
+    scene.environment = p.fromScene(scene, 0, 0.1, 60, { size: 256, position: v(wx(6.6), 1.9, wz(3.6)) }).texture;
     mirrors.forEach((g) => { g.visible = true; });
     p.dispose();
     // Light that has bounced: measured on a grid through the room, twice over, so white walls lift each other and birch warms what is near it.

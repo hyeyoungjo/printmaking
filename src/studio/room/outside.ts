@@ -73,3 +73,14 @@ export function flatirons() {
   far.position.y = 1.25 + H * (0.66 - 0.5); // the far edge of the meadow a little under eye height
   return far;
 }
+
+/** A photograph as the view: `horizon` is how far down the picture eye level is (0-1). Mirrored to the sides, so walking along the windows never finds its edge. */
+export function photoView(tex: THREE.Texture, width: number, horizon: number, eye: number) {
+  const img = tex.image as { width: number; height: number }, h = width * img.height / img.width;
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  tex.wrapS = THREE.MirroredRepeatWrapping; tex.repeat.x = 3; tex.offset.x = -1;
+  const far = new THREE.Mesh(new THREE.PlaneGeometry(width * 3, h), new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(1.12, 1.12, 1.12) }));
+  far.rotation.y = -Math.PI / 2;
+  far.position.y = eye + h * (horizon - 0.5);
+  return far;
+}

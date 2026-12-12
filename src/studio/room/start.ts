@@ -11,6 +11,8 @@ export function startRoom(canvas: HTMLCanvasElement) {
   game.yaw = -0.35;
   game.eye = EYES;
   game.pace = 1.6;
+  game.camera.far = 80; // the view from the windows is far away
+  game.camera.updateProjectionMatrix();
   game.camera.layers.enable(OWN_EYES);
   game.ticks.push((dt) => room.tick(dt, game.pos));
   room.use(game);
