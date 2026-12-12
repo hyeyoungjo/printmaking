@@ -416,3 +416,4 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 /* In a narrow preview the buttons drop below the warning instead of squeezing it */
 .film-tip { flex-wrap: wrap; justify-content: flex-start; }
 .film-tip span { flex: 1 1 150px; }
+.tile-frame:active span { visibility: hidden; }

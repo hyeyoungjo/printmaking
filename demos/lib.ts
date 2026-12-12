@@ -229,7 +229,7 @@ function prepareNarration(name: string, extra: string[] = []): Map<string, { wav
       }
       const verdict = JSON.parse(execFileSync(PY, [join(import.meta.dirname, 'check_take.py'), out, spoken(c)], { stdio: ['ignore', 'pipe', 'ignore'] }).toString());
       console.log(`  take ${seed} ${verdict.ok ? 'ok ' : 'bad'} p=${verdict.first_prob} match=${verdict.match} "${verdict.heard}"`);
-      if (verdict.ok) chosen = seed;
+      if (verdict.ok && verdict.match > 0.95) chosen = seed; // one wrong word is enough to try again
     }
     picked[keyOf(c)] = chosen < 0 ? 0 : chosen;
     if (chosen < 0) console.warn(`  no clean take for: ${spoken(c)} (using seed 0)`);
@@ -447,8 +447,9 @@ function encode(name: string, cuts: [number, number][] = []) {
     : '';
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', src, '-vf', `${keep}fps=25`, '-c:v', 'libx264', '-crf', '26', '-preset', 'slow',
     '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(OUT, `${name}.mp4`)]);
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(OUT, `${name}.mp4`), '-vf',
-    'fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4',
+  // A short preview for the README: the opening only, small enough to load with the page
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', '3.5', '-t', '15', '-i', join(OUT, `${name}.mp4`), '-vf',
+    'fps=8,scale=640:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4',
     join(OUT, `${name}.gif`)]);
   rmSync(src);
 }

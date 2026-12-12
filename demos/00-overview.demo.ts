@@ -142,6 +142,7 @@ await record('00-overview', async (d) => {
   await d.point(null);
   await page.keyboard.press('Escape');
 
+  await d.title('');
   await d.caption("Your images stay in your browser. Nothing is uploaded.", 0);
   await d.scene(`${T}scene-screen.jpg`, 'Finished prints');
   await d.waitLine();
