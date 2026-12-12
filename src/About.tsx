@@ -1,5 +1,6 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useState } from "react";
 import Brayer from "./Brayer";
+import { useEscape } from "./useEscape";
 import { openProject } from "./projects/Recent";
 import { fromFile, saveProject } from "./projects/store";
 
@@ -23,11 +24,7 @@ export async function openExample() {
 
 export default function About({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState(false);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [onClose]);
+  useEscape(onClose);
 
   return (
     <div className="scrim" onClick={onClose}>

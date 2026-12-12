@@ -34,12 +34,11 @@ const overlay = (BAND: number, TOP: number) => `
       border: 5px solid rgba(201,42,66,.9); pointer-events: none; animation: demo-rip .65s ease-out forwards; }
     @keyframes demo-rip { from { transform: scale(.3); opacity: 1 } to { transform: scale(1.4); opacity: 0 } }
     html, body { background: #fff; }
-    .editor { height: calc(100vh - ${BAND + TOP}px) !important; margin-top: ${TOP}px; transform-origin: 0 0; transition: transform .85s cubic-bezier(.5,0,.2,1); }
+    .editor { height: calc(100vh - ${BAND + TOP}px) !important; margin-top: ${TOP}px; }
     body { overflow: hidden; }
     #demo-scene { position: fixed; inset: 0; z-index: 2147483640; display: none; overflow: hidden; background: #cfcabf; }
-    #demo-scene img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .7s; animation: demo-drift 9s linear forwards; }
+    #demo-scene img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .7s; }
     #demo-scene img.on { opacity: 1; }
-    @keyframes demo-drift { from { transform: scale(1.0) } to { transform: scale(1.06) } }
     #demo-title { position: absolute; inset: 0; display: none; place-content: center; justify-items: center; gap: 26px; background: #fff; color: #1f2326; text-align: center; }
     #demo-title p { margin: 0; font: 500 34px/1.3 "Shantell Sans Variable", sans-serif; }
     #demo-title small { font: 500 24px/1.4 "Shantell Sans Variable", sans-serif; color: #5d6562; }
@@ -117,18 +116,6 @@ const overlay = (BAND: number, TOP: number) => `
       tip.style.top = (above ? r.y - pad - th - 14 : r.y + r.h + pad + 14) + 'px';
       tip.style.setProperty('--ax', Math.max(12, Math.min(tw - 30, r.x + r.w / 2 - left - 9)) + 'px');
     };
-    let cam = { s: 1, x: 0, y: 0 };
-    // Moves in on part of the app (client rects), or back out to all of it
-    window.__demoFocus = (rs, max) => {
-      const ed = document.querySelector('.editor'), vw = innerWidth, vh = innerHeight - ${TOP}; let n = { s: 1, x: 0, y: 0 };
-      if (rs && rs.length) {
-        const b = rs.map((r) => ({ l: (r.x - cam.x) / cam.s, t: (r.y - ${TOP} - cam.y) / cam.s, r: (r.x + r.w - cam.x) / cam.s, b: (r.y + r.h - ${TOP} - cam.y) / cam.s }));
-        const l = Math.min(...b.map((q) => q.l)), t = Math.min(...b.map((q) => q.t)), r = Math.max(...b.map((q) => q.r)), o = Math.max(...b.map((q) => q.b));
-        const s = Math.max(1, Math.min(max, vw / (r - l + 30), vh / (o - t + 30))), fit = (v, full) => Math.min(0, Math.max(full - full * s, v));
-        n = { s, x: fit(vw / 2 - ((l + r) / 2) * s, vw), y: fit(vh / 2 - ((t + o) / 2) * s, vh) };
-      }
-      cam = n; ed.style.transform = n.s === 1 ? '' : 'translate(' + n.x + 'px,' + n.y + 'px) scale(' + n.s + ')';
-    };
     window.__demoCardReveal = (i) => { const li = card.querySelectorAll('li')[i]; if (li) li.classList.add('on'); };
     addEventListener('mousemove', (e) => { c.style.left = e.clientX + 'px'; c.style.top = e.clientY + 'px'; }, true);
     addEventListener('mousedown', (e) => { const r = document.createElement('div'); r.className = 'demo-ripple';
@@ -140,7 +127,13 @@ const overlay = (BAND: number, TOP: number) => `
 })();
 `;
 
+interface Line { wav: string; dur: number; words: { w: string; t: number }[] }
+
 export interface Demo {
+  /** Wait until this word of the line being spoken. */
+  on(word: string): Promise<void>;
+  /** Ring a control, bring the cursor to it, and click exactly on a spoken word. */
+  press(target: Locator, word: string, label?: string, place?: 'above' | 'below'): Promise<void>;
   page: Page;
   caption(text: string, holdMs?: number): Promise<void>;
   click(target: Locator, holdMs?: number): Promise<void>;
@@ -162,8 +155,6 @@ export interface Demo {
   title(text: string): Promise<void>;
   /** Full-screen picture; null goes back to the app. */
   scene(src: string | null, label?: string): Promise<void>;
-  /** Move the camera in on these parts of the app; null for all of it. */
-  focus(targets: Locator[] | null, max?: number): Promise<void>;
   /** Full-screen card with the app's banner. */
   card(line: string, small?: string): Promise<void>;
   /** Full-screen workflow card listing the steps; each step appears as its line is spoken. */
@@ -211,7 +202,7 @@ const seconds = (wav: string) => Number(execFileSync('ffprobe', ['-v', 'error', 
 /** Synthesize every caption in demos/<name>.demo.ts that isn't cached yet (before recording, so nothing waits on TTS).
  *  Each line is tried with up to 5 seeds; a take is kept only if Whisper hears exactly the intended words
  *  (catches weak "Step" onsets and invented words such as a stray "This."). */
-function prepareNarration(name: string, extra: string[] = []): Map<string, { wav: string; dur: number }> {
+function prepareNarration(name: string, extra: string[] = []): Map<string, Line> {
   const src = readFileSync(join(import.meta.dirname, `${name}.demo.ts`), 'utf8');
   const captions = [...[...src.matchAll(/caption\((['"`])((?:(?!\1).)+)\1/g)].map((m) => m[2]), ...extra];
   mkdirSync(CACHE, { recursive: true });
@@ -235,7 +226,10 @@ function prepareNarration(name: string, extra: string[] = []): Map<string, { wav
     if (chosen < 0) console.warn(`  no clean take for: ${spoken(c)} (using seed 0)`);
     writeFileSync(picks, JSON.stringify(picked, null, 1));
   }
-  return new Map(captions.map((c) => { const w = lineWav(c, picked[keyOf(c)] ?? 0); return [c, { wav: w, dur: seconds(w) }]; }));
+  const wavs = captions.map((c) => lineWav(c, picked[keyOf(c)] ?? 0));
+  // When each word is said, so actions can land on it
+  const times = JSON.parse(execFileSync(PY, [join(import.meta.dirname, 'words.py'), ...wavs], { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1e7 }).toString());
+  return new Map(captions.map((c, i) => [c, { wav: wavs[i], dur: seconds(wavs[i]), words: times[i] }]));
 }
 
 export async function record(name: string, script: (d: Demo) => Promise<void>,
@@ -245,13 +239,14 @@ export async function record(name: string, script: (d: Demo) => Promise<void>,
   const SIZE = { width: APP.width, height: APP.height + band + top };
   // STORYBOARD=1: no video and no voice; one frame per overlay with the line spoken there, for review before recording.
   const storyboard = process.env.STORYBOARD === '1';
-  const lines = opts.narrate && !storyboard ? prepareNarration(name, opts.lines) : new Map<string, { wav: string; dur: number }>();
+  const lines = opts.narrate && !storyboard ? prepareNarration(name, opts.lines) : new Map<string, Line>();
   const board: { img: string; step: string; label: string; line: string }[] = [];
   let currentStep = '', currentLine = '';
   const boardDir = join(OUT, 'storyboard', name);
   if (storyboard) { rmSync(boardDir, { recursive: true, force: true }); mkdirSync(boardDir, { recursive: true }); }
   const spokenAt: { t: number; wav: string }[] = [];
   let busyUntil = 0;
+  let said: { at: number; line: Line } | null = null;
   mkdirSync(OUT, { recursive: true });
   const tmp = join(OUT, `.raw-${name}`);
   rmSync(tmp, { recursive: true, force: true });
@@ -262,7 +257,7 @@ export async function record(name: string, script: (d: Demo) => Promise<void>,
   const page = await context.newPage();
   const t0 = Date.now();
   const cuts: [number, number][] = [];
-  let cutFrom = 0;
+  let cutFrom = 0, flashAt = 0;
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
 
@@ -289,9 +284,27 @@ export async function record(name: string, script: (d: Demo) => Promise<void>,
       if (line) {
         spokenAt.push({ t: (Date.now() - t0) / 1000, wav: line.wav });
         busyUntil = Date.now() + line.dur * 1000 + GAP_MS;
+        said = { at: Date.now(), line };
       }
       await page.evaluate(`window.__demoCaption && window.__demoCaption(${JSON.stringify(text)})`);
       await hold(holdMs);
+    },
+    async on(word) {
+      if (storyboard || !said) return;
+      const hit = said.line.words.find((x) => x.w === word.toLowerCase());
+      if (!hit) throw new Error(`"${word}" is not in the line: ${said.line.words.map((x) => x.w).join(' ')}`);
+      const wait = said.at + hit.t * 1000 - Date.now();
+      if (wait < -250) console.warn(`  late for "${word}" by ${-wait | 0} ms`);
+      if (wait > 0) await hold(wait);
+    },
+    async press(t, word, label, place) {
+      await d.point(t, label ?? '', place);
+      const c = await center(t);
+      await glide(c.x, c.y);
+      await d.on(word);
+      await page.mouse.click(c.x, c.y);
+      await hold(420);
+      await d.point(null);
     },
     async moveTo(t) { const c = await center(t); await glide(c.x, c.y); },
     async click(t, holdMs = 500) {
@@ -352,13 +365,6 @@ export async function record(name: string, script: (d: Demo) => Promise<void>,
       await page.evaluate(`window.__demoScene(${JSON.stringify(src)})`);
       if (src && storyboard) { currentStep = label ?? ''; await hold(1000); await frame(''); }
     },
-    async focus(targets, max = 1.9) {
-      await page.evaluate('window.__demoPoint(null)');
-      const rs = [];
-      for (const t of targets ?? []) { const b = await t.boundingBox(); if (b) rs.push({ x: b.x, y: b.y, w: b.width, h: b.height }); }
-      await page.evaluate(`window.__demoFocus(${JSON.stringify(rs)}, ${max})`);
-      await hold(950);
-    },
     async card(line, small) {
       await page.evaluate(`window.__demoTitle(${JSON.stringify(line)}, ${JSON.stringify(small ?? '')})`);
       if (!cuts.length) cuts.push([0, (Date.now() - t0) / 1000 + 0.1]);
@@ -418,6 +424,10 @@ export async function record(name: string, script: (d: Demo) => Promise<void>,
     await page.goto(DEMO_URL, { waitUntil: 'networkidle' }); // scripted agent, no saved state: repeatable takes
     await page.mouse.move(pos.x, pos.y);
     await hold(600);
+    await page.evaluate(`(() => { const f = document.createElement('div'); f.id = 'demo-flash'; f.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#f0f'; document.body.appendChild(f); return new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); })()`);
+    flashAt = (Date.now() - t0) / 1000;
+    await hold(500);
+    await page.evaluate(`document.getElementById('demo-flash').remove()`);
     await script(d);
     if (busyUntil > Date.now()) await hold(busyUntil - Date.now());
     await hold(900); // don't end on the last syllable
@@ -435,9 +445,20 @@ export async function record(name: string, script: (d: Demo) => Promise<void>,
   const webm = join(tmp, readdirSync(tmp).find((f) => f.endsWith('.webm'))!);
   renameSync(webm, join(OUT, `${name}.webm`));
   rmSync(tmp, { recursive: true, force: true });
+  const lag = flashTime(join(OUT, `${name}.webm`)) - flashAt; // the video's clock against ours
+  console.log(`video clock is off by ${(lag * 1000) | 0} ms`);
+  for (const c of cuts) { c[0] = c[0] === 0 ? 0 : c[0] + lag; c[1] += lag; }
+  for (const s of spokenAt) s.t += lag;
   encode(name, cuts);
   if (spokenAt.length) mixNarration(name, cuts, spokenAt);
   console.log(`recorded ${name}${cuts.length ? ` (cut ${cuts.map(([a, b]) => (b - a).toFixed(1) + 's').join(', ')})` : ''}`);
+}
+
+/** When the magenta flash first shows in the raw recording, in seconds. */
+function flashTime(webm: string) {
+  const fps = 50, raw = execFileSync('ffmpeg', ['-loglevel', 'error', '-t', '12', '-i', webm, '-vf', `fps=${fps},scale=1:1`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 1e8 });
+  for (let i = 0; i < raw.length / 3; i++) if (raw[i * 3] > 180 && raw[i * 3 + 1] < 90 && raw[i * 3 + 2] > 180) return i / fps;
+  throw new Error('no sync flash in the recording');
 }
 
 function encode(name: string, cuts: [number, number][] = []) {

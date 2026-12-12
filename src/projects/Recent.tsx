@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useEscape } from "../useEscape";
 import { deleteProject, fromFile, listProjects, saveProject, type ProjectInfo } from "./store";
 
 export const openProject = (id: string) => { location.hash = `#/film/${id}`; };
@@ -61,6 +62,7 @@ export function RecentList({ items, onChange, currentId }: { items: ProjectInfo[
 
 export function OpenDialog({ currentId, onClose, onError }: { currentId: string; onClose: () => void; onError: (msg: string) => void }) {
   const { items, refresh } = useRecent();
+  useEscape(onClose);
   return (
     <div className="scrim" onClick={onClose}>
       <div className="dialog open" role="dialog" aria-modal="true" aria-labelledby="open-title" onClick={(e) => e.stopPropagation()}>

@@ -6,7 +6,9 @@ Turn photos into film for cyanotype and screen printing, in your browser.
 
 ![One photo as a collage on film, then as a cyanotype and a screen print](public/cover.png)
 
-![The workbench with the example open](docs/screenshot.png)
+[![Watch the overview video](docs/demos/00-overview.gif)](docs/demos/00-overview.mp4)
+
+[Watch the video with sound](docs/demos/00-overview.mp4) (1 min)
 
 Your images stay in your browser. Nothing is uploaded.
 

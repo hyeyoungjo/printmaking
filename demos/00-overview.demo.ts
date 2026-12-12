@@ -28,124 +28,112 @@ await record('00-overview', async (d) => {
   await d.caption('Turn a photo into a design on clear film.', 0);
   await d.scene(`${T}scene-photo.jpg`, 'Photo to film');
   await d.waitLine();
-  await d.hold(500);
   await d.caption('Then use the film to make a cyanotype or a screen print.', 0);
+  await d.on('cyanotype');
   await d.scene(`${T}scene-cyanotype.jpg`, 'Film to cyanotype');
-  await d.hold(2900);
-  await d.scene(`${T}scene-screen.jpg`, 'Film to screen print');
   await d.waitLine();
-  await d.hold(1700);
+  await d.hold(500);
+  await d.scene(`${T}scene-screen.jpg`, 'Film to screen print');
+  await d.hold(2600);
 
   // The editor
+  await d.cutStart();
   await openArtwork();
   await d.title('Printmaking');
   await d.scene(null);
-  await d.caption('Design your image here, and preview the film as you go.', 500);
+  d.cutEnd();
+  await d.caption('Design your image here, and preview the film as you go.', 0);
+  await d.on('image');
   await d.point(u.sheet, 'Your image');
-  await d.hold(1300);
-  await d.focus([page.locator('.stage-head').first(), u.filmView, u.printHead, u.printView], 1.5);
+  await d.on('preview');
   await d.point(page.locator('.film-sheet'), 'The film', 'below');
   await d.waitLine();
-  await d.hold(500);
 
   // Photo
   await d.title('Photo');
-  await d.focus(null);
-  await d.click(u.fresh, 500);
+  await page.evaluate(`document.querySelector('.file-menu a').click()`);
+  await d.hold(500);
   await page.evaluate(FIXED_RANDOM);
   await d.caption('Start with a photo and cut out the subject in one click.', 0);
+  await d.point(u.choose, '');
   await d.moveTo(u.choose);
+  await d.on('photo');
   await u.file.setInputFiles(PHOTO);
-  await d.hold(1100);
-  await d.focus([u.cut, u.sheet], 1.5);
-  await d.point(u.cut, 'Cut out the subject');
-  await d.click(u.cut, 300);
+  await d.hold(500);
+  await d.press(u.cut, 'click', 'Cut out the subject');
   await d.cutStart();
   await u.working.waitFor({ state: 'detached', timeout: 90000 });
   await d.expect(page.locator('.lname', { hasText: 'Cutout' }), 'the photo cut out');
-  await d.hold(1200);
+  await d.hold(1000);
   d.cutEnd();
-  await d.point(null);
-  await d.hold(1500);
+  await d.hold(1300);
 
   // Pattern, drawn in one stroke
   await d.title('Pattern');
-  await d.focus(null);
   await d.caption('Add a pattern, or draw your own.', 0);
-  await d.click(u.addPattern, 700);
-  await d.focus([u.tools], 1.7);
-  await d.point(page.locator('.swatches'), 'Eight to start from', 'below');
+  await d.press(u.addPattern, 'pattern');
+  await d.press(u.own, 'own', 'Make your own', 'below');
+  await d.waitLine();
+  await d.click(u.leaves, 150);
+  await d.click(u.eight, 250);
+  await d.point(u.pad, 'One stroke', 'below');
+  await d.caption('One stroke can become a whole ornament.', 0);
+  await d.on('stroke');
+  await drawMotif(page, 34);
+  await d.waitLine();
   await d.hold(900);
   await d.point(null);
-  await d.click(u.own, 300);
-  await d.click(u.leaves, 150);
-  await d.click(u.eight, 150);
-  await d.focus([u.pad, u.eight], 2.6);
-  await d.caption('One stroke can become a whole ornament.', 0);
-  await drawMotif(page, 46);
-  await d.hold(700);
-  await d.point(u.pad, 'One stroke', 'below');
-  await d.waitLine();
-  await d.focus(null);
-  await d.hold(1100);
 
   // The same sheet, as the rest of the artwork lands on it
   await d.cutStart();
   await openArtwork();
   for (const n of ['Halo', 'Garden', 'Lace']) await eye(n);
   await u.layer('Haru and me').locator('.layer-main').dispatchEvent('click');
-  await page.getByRole('radio', { name: 'Positive' }).dispatchEvent('click');
+  await u.positive.dispatchEvent('click');
   await d.hold(1600);
   d.cutEnd();
-  await d.focus([u.sheet], 1.25);
-  for (const n of ['Halo', 'Garden', 'Lace']) { await eye(n); await d.hold(750); }
-  await d.point(u.sheet, '');
-  await d.point(null);
-  await d.hold(700);
+  await d.caption('Keep adding layers until it feels right.', 250);
+  for (const n of ['Halo', 'Garden', 'Lace']) { await eye(n); await d.hold(650); }
+  await d.waitLine();
 
   // Cyanotype
   await d.title('Cyanotype');
-  await d.focus(null);
   await d.caption('For cyanotype, switch your photo to negative.', 0);
-  await d.focus([u.sheet, u.printHead, u.printView], 1.3);
-  await d.click(u.negative, 1300);
+  await d.press(u.negative, 'negative', 'Negative', 'below');
   await d.waitLine();
   await d.caption('And preview how your print will look.', 0);
-  await d.focus([u.printHead, u.printView], 1.9);
-  await d.point(u.printView, '');
-  await d.hold(500);
-  await d.point(null);
-  await d.waitLine();
-  await d.hold(900);
-
-  // Screen print: stay close, and take time over the pull
-  await d.title('Screen print');
-  await d.caption('For screen printing, pick an ink color and pull the squeegee.', 0);
-  await d.click(u.screen, 500);
-  await d.click(u.positive, 300);
-  await d.click(u.halftone, 600);
-  await d.focus([u.printHead, u.printView], 1.9);
-  await d.click(u.red, 1500);
-  await d.point(page.locator('.ink-pots'), '');
-  await d.point(null);
-  await d.hold(1900);
+  await d.on('preview');
+  await d.point(u.printView, 'The cyanotype', 'above');
   await d.waitLine();
   await d.hold(700);
 
+  // Screen print
+  await d.title('Screen print');
+  await d.caption('For screen printing, switch back to positive, and turn the grays into dots.', 0);
+  await d.press(u.screen, 'printing', 'Screen print', 'above');
+  await d.press(u.positive, 'positive', 'Positive', 'below');
+  await d.press(u.halftone, 'dots', 'Dots', 'above');
+  await d.waitLine();
+  await d.caption('Then pick an ink color, and pull the squeegee.', 0);
+  await d.press(u.red, 'color', 'Ink', 'above');
+  await d.waitLine();
+  await d.hold(1500);
+
   // Export
   await d.title('Export');
-  await d.focus(null);
   await d.caption('Export your film at full size, ready to print.', 0);
-  await d.click(u.exportButton, 800);
-  await d.point(page.locator('.export-thumb'), 'Exactly what you see', 'below');
+  await d.press(u.exportButton, 'film', 'Export film', 'below');
   await d.waitLine();
-  await d.point(null);
+  await d.hold(300);
   await page.keyboard.press('Escape');
 
+  // Sign off from the tool itself
   await d.title('');
-  await d.caption("Your images stay in your browser. Nothing is uploaded.", 0);
-  await d.scene(`${T}scene-screen.jpg`, 'Finished prints');
+  await d.caption('Your images stay in your browser. Nothing is uploaded.', 0);
   await d.waitLine();
-  await d.card('printmaking.hyeyoungjo.com', 'Your images stay in your browser.');
-  await d.hold(2300);
+  await d.card('Happy printmaking!', 'printmaking.hyeyoungjo.com');
+  await d.hold(900);
+  await d.caption('Happy printmaking!', 0);
+  await d.waitLine();
+  await d.hold(1600);
 }, { narrate: true, captions: false, titleBand: true });

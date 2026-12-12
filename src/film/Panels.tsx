@@ -4,6 +4,7 @@ import { INKS, PAPER_IN, PAPER_NAME } from "./types";
 import Levels, { autoLevels } from "./Levels";
 import type { CutoutStep } from "../cutout/cutout";
 import { download, printPdf, renderSheet, toPdf, toPng, type SheetJob } from "./render";
+import { useEscape } from "../useEscape";
 import type { ZoomState } from "./useViewport";
 
 /* ---------- small controls ---------- */
@@ -370,6 +371,7 @@ export function ExportDialog({ s, set, name, job, onClose, onDone }: {
   const [thumb, setThumb] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useEscape(() => !busy && onClose());
   const full = useMemo(() => ({ ...job, extras: { mirror: s.mirror, strip, marks } }), [job, s.mirror, strip, marks]);
 
   // The picture comes from the same drawing code as the file, so it shows the extras too.
