@@ -14,14 +14,15 @@ await record('00-overview', async (d) => {
   await page.keyboard.press('Escape');
 
   // Teaser: what it is, what goes in, what comes out
-  await d.card('An image editor for printmakers');
   await d.caption('This is Printmaking, an image editor for printmakers.', 0);
+  await d.card('An image editor for printmakers');
   await d.waitLine();
-  await d.scene(`${T}scene-photo.jpg`, 'Photo to film');
   await d.caption('Turn a photo into a transparency.', 0);
+  await d.scene(`${T}scene-photo.jpg`, 'Photo to film');
   await d.waitLine();
+  await d.caption('And use it to make a cyanotype or a screen print.', 0);
   await d.scene(`${T}scene-cyanotype.jpg`, 'Film to cyanotype');
-  await d.caption('And use it to make a cyanotype or a screen print.', 1900);
+  await d.hold(1900);
   await d.scene(`${T}scene-screen.jpg`, 'Film to screen print');
   await d.waitLine();
   await d.hold(900);
@@ -35,7 +36,7 @@ await record('00-overview', async (d) => {
   await d.caption('Design your image here, then print it onto clear film.', 600);
   await d.point(u.sheet, 'Your image');
   await d.hold(1500);
-  await d.point(u.previews.first(), 'The film', 'below');
+  await d.point(page.locator('.film-sheet'), 'The film', 'below');
   await d.waitLine();
 
   // Photo
@@ -102,6 +103,9 @@ await record('00-overview', async (d) => {
   await d.point(null);
   await page.keyboard.press('Escape');
 
-  await d.card('printmaking.hyeyoungjo.com', 'Free. Runs in your browser.');
   await d.caption("It's free, and your photos never leave your computer.", 0);
+  await d.scene(`${T}scene-screen.jpg`, 'Finished prints');
+  await d.waitLine();
+  await d.card('printmaking.hyeyoungjo.com', 'Free. Runs in your browser.');
+  await d.hold(2200);
 }, { narrate: true, captions: false, titleBand: true });

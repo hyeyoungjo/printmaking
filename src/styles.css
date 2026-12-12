@@ -412,3 +412,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .path:nth-of-type(1) > .arrow:first-child { rotate: -14deg; }
 .path:nth-of-type(2) > .arrow:first-child { rotate: 14deg; }
 @media (max-width: 700px) { .paths { grid-template-columns: auto; } .paths > figure { grid-row: auto; justify-self: center; } .paths img { height: 24vw; } }
+
+/* In a narrow preview the buttons drop below the warning instead of squeezing it */
+.film-tip { flex-wrap: wrap; justify-content: flex-start; }
+.film-tip span { flex: 1 1 150px; }

@@ -83,7 +83,7 @@ const overlay = (BAND: number, TOP: number) => `
     const scene = document.createElement('div'); scene.id = 'demo-scene'; scene.innerHTML = '<div id="demo-title"></div>'; document.body.appendChild(scene);
     window.__demoScene = (src) => { if (!src) { scene.style.display = 'none'; return; } scene.style.display = 'block'; scene.querySelector('#demo-title').style.display = 'none';
       scene.querySelectorAll('img.on').forEach((i) => setTimeout(() => i.remove(), 800)); const i = new Image(); i.onload = () => requestAnimationFrame(() => i.classList.add('on')); i.src = src; scene.appendChild(i); };
-    window.__demoTitle = (line, small) => { scene.style.display = 'block'; scene.querySelectorAll('img').forEach((i) => i.remove()); const t = scene.querySelector('#demo-title'); t.style.display = 'grid';
+    window.__demoTitle = (line, small) => { scene.style.display = 'block'; scene.querySelectorAll('img').forEach((i) => i.remove()); const t = scene.querySelector('#demo-title'); t.style.display = 'grid'; window.__demoStep(0, '');
       t.innerHTML = '<div class="about" style="zoom:2"><h1>' + (window.__demoBanner || 'Printmaking') + '</h1></div><p></p><small></small>'; t.querySelector('p').textContent = line; t.querySelector('small').textContent = small || ''; };
     window.__demoCard = (title, items, sub, notes) => {
       if (!title) { card.style.display = 'none'; return; }
@@ -103,7 +103,8 @@ const overlay = (BAND: number, TOP: number) => `
       if (!r) { ring.style.display = 'none'; tip.style.display = 'none'; return; }
       const layer = document.querySelector('dialog[open]') || document.body;
       if (ring.parentElement !== layer) { layer.appendChild(ring); layer.appendChild(tip); }
-      const pad = 6;
+      const pad = 6, M = 12; // keep the ring on screen
+      const x2 = Math.min(r.x + r.w, innerWidth - M), y2 = Math.min(r.y + r.h, innerHeight - M); r = { x: Math.max(r.x, M), y: Math.max(r.y, M), w: 0, h: 0 }; r.w = x2 - r.x; r.h = y2 - r.y;
       Object.assign(ring.style, { display: 'block', left: (r.x - pad) + 'px', top: (r.y - pad) + 'px', width: (r.w + pad * 2) + 'px', height: (r.h + pad * 2) + 'px' });
       if (!label) { tip.style.display = 'none'; return; }
       tip.textContent = label; tip.style.display = 'block';
@@ -339,7 +340,7 @@ export async function record(name: string, script: (d: Demo) => Promise<void>,
     async card(line, small) {
       await page.evaluate(`window.__demoTitle(${JSON.stringify(line)}, ${JSON.stringify(small ?? '')})`);
       if (!cuts.length) cuts.push([0, (Date.now() - t0) / 1000 + 0.1]);
-      if (storyboard) { currentStep = 'Card'; await hold(400); await frame(''); }
+      if (storyboard) { currentStep = 'Card'; await hold(2300); await frame(''); }
     },
     async workflow(title, steps, intro, extra = {}) {
       await page.evaluate(`window.__demoCard(${JSON.stringify(title)}, ${JSON.stringify(steps)}, ${JSON.stringify(extra.sub ?? '')}, ${JSON.stringify(extra.notes ?? [])})`);
@@ -461,15 +462,15 @@ function writeStoryboard(name: string, board: { img: string; step: string; label
     const newLine = b.line && !seen.has(b.line);
     if (newLine) { seen.add(b.line); total += secs(b.line) + GAP_MS / 1000; }
     return `<section><div class="n">${i + 1}</div><img src="${b.img}"><div class="meta"><div class="step">${esc(b.step)}</div>`
-      + `${b.label ? `<div class="label">Highlight: “${esc(b.label)}”</div>` : '<div class="label none">No highlight</div>'}`
-      + `<p class="line">${newLine ? `“${esc(b.line)}” <span>≈ ${secs(b.line).toFixed(1)} s</span>` : '<em>(same line continues)</em>'}</p></div></section>`;
+      + `${b.label ? `<div class="label">강조: “${esc(b.label)}”</div>` : '<div class="label none">강조 표시 없음</div>'}`
+      + `<p class="line">${newLine ? `“${esc(b.line)}” <span>약 ${secs(b.line).toFixed(1)}초</span>` : '<em>(같은 대사가 이어짐)</em>'}</p></div></section>`;
   }).join('\n');
-  writeFileSync(join(dir, 'index.html'), `<!doctype html><meta charset="utf-8"><title>${name} storyboard</title>
+  writeFileSync(join(dir, 'index.html'), `<!doctype html><meta charset="utf-8"><title>스토리보드</title>
 <style>body{font:15px/1.5 -apple-system,system-ui,sans-serif;margin:32px;color:#18181b;background:#fafafa}h1{font-size:22px;margin:0 0 4px}
 .sub{color:#71717a;margin:0 0 24px}section{display:grid;grid-template-columns:40px 640px 1fr;gap:18px;align-items:start;background:#fff;border:1px solid #ebebed;border-radius:12px;padding:16px;margin-bottom:14px}
 .n{font-weight:600;color:#7a5d14;font-size:20px}img{width:640px;border:1px solid #ebebed;border-radius:6px}.step{font-weight:600}.label{color:#123e6b;margin:6px 0}.label.none{color:#a1a1aa}
 .line{margin:8px 0 0}.line span{color:#71717a;font-size:13px}em{color:#a1a1aa}</style>
-<h1>${name} — storyboard</h1><p class="sub">${board.length} shots · narration ≈ ${Math.round(total)} s at speed ${SPEED}, ${GAP_MS} ms between lines (plus on-screen actions). Review before recording.</p>
+<h1>Printmaking 소개 영상 스토리보드</h1><p class="sub">장면 ${board.length}개. 대사만 약 ${Math.round(total)}초이고, 화면 동작 시간이 조금 더 붙어. 대사는 영어, 네 목소리로 들어가.</p>
 ${rows}`);
   console.log(`storyboard: ${join(dir, 'index.html')}`);
 }
