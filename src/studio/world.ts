@@ -27,6 +27,8 @@ export function cyl(r: number, h: number, m: THREE.Material, x = 0, y = 0, z = 0
 export interface World {
   scene: THREE.Scene;
   solids: Rect[];
+  floors?: Rect[]; // where there is floor to walk on; they overlap where one leads to the next. Without it: ROOM.
+  named?: (at: THREE.Vector3, from: THREE.Vector3) => boolean; // whether a place's name shows from where you stand
   mats: Record<"wood" | "woodDark" | "steel" | "white" | "black" | "glass" | "cork" | "enamel", THREE.MeshStandardMaterial>;
   sun: THREE.DirectionalLight;
   blind: THREE.Object3D; // scale.y 1 = down

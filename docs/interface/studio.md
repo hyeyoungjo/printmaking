@@ -83,3 +83,10 @@ the gesture, almost no text, sound. Add: a first-person room, and a print at the
   back on narrow screens so every tool is in view. A bell rings at the usual exposure time (12 min sun, 5 min UV).
 - Not done: nothing is remembered after a reload; washing the ink out of the screen; more than one color on a print;
   hands; a phone has not been tried for real.
+- 2026-12-12: **the new room** (`src/studio/room/`), next to the old one until the processes have moved in: open
+  `http://localhost:5179/?room#/studio` on the dev server. `plan.ts` is the floor plan as data; the walls, closed cabinets, sinks,
+  glass-topped tables, racks and lamps are built from it and merged by material. Corner shade is ray-cast once at the
+  start, and steel reflects a capture of this room. A curtain opens as you come near; behind it the light turns red.
+  A mirror by the aprons shows the whole of you, and your own eyes see the same body without its head.
+  Shaped objects are model files kept outside the repository for now; a missing one is skipped. Pictures:
+  `demos/room-look.ts`. Measured on an M4: 2 s to load, 35 draw calls, about 145,000 triangles, 60 fps, also at the mirror.

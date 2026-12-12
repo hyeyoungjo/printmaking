@@ -66,7 +66,8 @@ export class Game {
   private last = 0;
   private ray = new THREE.Raycaster();
   private aim: Hot | null = null;
-  private bob = 0;
+  bob = 0; // how far into a step
+  stride = 0; // meters per second
   private stepAt = 0;
   private stick = { id: -1, x: 0, y: 0, ox: 0, oy: 0 };
   private drag = { id: -1, x: 0, y: 0, moved: 0, kept: false };
@@ -79,7 +80,7 @@ export class Game {
   stats = { ms: 0, frames: 0 };
 
   private canvas: HTMLCanvasElement;
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, build: (r: THREE.WebGLRenderer) => World = buildWorld) {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -88,7 +89,7 @@ export class Game {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false; // drawn once, and again only when something that casts one moves
-    this.world = buildWorld(this.renderer);
+    this.world = build(this.renderer);
     // Something for steel, glass and water to reflect: a plain lit room, made once.
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.world.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -221,16 +222,18 @@ export class Game {
     const k = this.keys, f = (k.has("w") || k.has("arrowup") ? 1 : 0) - (k.has("s") || k.has("arrowdown") ? 1 : 0) - this.stick.y;
     const s = (k.has("d") || k.has("arrowright") ? 1 : 0) - (k.has("a") || k.has("arrowleft") ? 1 : 0) + this.stick.x;
     const len = Math.hypot(f, s);
-    if (len < 0.05) return false;
+    if (len < 0.05) { this.stride = 0; return false; }
     const speed = (k.has("shift") ? 3 : 1.9) * Math.min(1, len) * dt / len;
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     const dx = (-sin * f + cos * s) * speed, dz = (-cos * f - sin * s) * speed;
-    const free = (x: number, z: number) => x > ROOM.x0 + RADIUS && x < ROOM.x1 - RADIUS && z > ROOM.z0 + RADIUS && z < ROOM.z1 - RADIUS
+    const floors = this.world.floors ?? [ROOM];
+    const free = (x: number, z: number) => floors.some((r) => x > r.x0 + RADIUS && x < r.x1 - RADIUS && z > r.z0 + RADIUS && z < r.z1 - RADIUS)
       && !this.world.solids.some((r) => x > r.x0 - RADIUS && x < r.x1 + RADIUS && z > r.z0 - RADIUS && z < r.z1 + RADIUS);
     const from = this.pos.clone();
     if (free(this.pos.x + dx, this.pos.z)) this.pos.x += dx;
     if (free(this.pos.x, this.pos.z + dz)) this.pos.z += dz;
     const went = this.pos.distanceTo(from);
+    this.stride = went / dt;
     this.bob += went * 3.4;
     this.stepAt += went;
     if (this.stepAt > 0.62) { this.stepAt = 0; sfx.step(); }
@@ -324,6 +327,7 @@ export class Game {
     if (this.hud.mode === "walk") {
       const w = this.canvas.clientWidth, h = this.canvas.clientHeight, v = new THREE.Vector3();
       for (const p of this.places) {
+        if (this.world.named && !this.world.named(p.at, this.pos)) continue;
         v.copy(p.at).project(this.camera);
         if (v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1) put("st-place", (v.x + 1) / 2 * w, (1 - v.y) / 2 * h, p.name);
       }

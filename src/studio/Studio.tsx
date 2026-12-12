@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { hiss, isMuted, setMuted, startAudio, stopAudio } from "./audio";
 import type { Game, Hud } from "./game";
 import { startStudio } from "./main";
+import { startRoom } from "./room/start";
 import "./studio.css";
 
 const PROCESSES: [string, "cyano" | "silk", string[]][] = [
@@ -22,7 +23,7 @@ export default function Studio({ projectId }: { projectId?: string }) {
   useEffect(() => {
     let g: Game;
     try {
-      const s = startStudio(canvas.current!, projectId);
+      const s = import.meta.env.DEV && location.search.includes("room") ? startRoom(canvas.current!) : startStudio(canvas.current!, projectId); // ?room: the new room, until the processes have moved in
       g = s.game;
       s.ready.then(() => setReady(true), () => setFailed(true));
     } catch {
