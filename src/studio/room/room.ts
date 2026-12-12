@@ -1,9 +1,9 @@
 // The new studio: walls, light and furniture, all read from the plan.
 import * as THREE from "three";
-import { canvasTexture, cloth } from "../textures";
+import { cloth } from "../textures";
 import type { Rect, World } from "../world";
 import { shadeFilm, type Block } from "./ao";
-import { INKS, TOP, bottle, counter, drawers, jar, lamp, laptop, pump, rack, sink, stool, table, towelRoll, towels } from "./furniture";
+import { INKS, TOP, bottle, counter, drawers, jar, lamp, pump, rack, sink, stool, table, towelRoll, towels } from "./furniture";
 import { Kit } from "./kit";
 import { materials, type Mats } from "./materials";
 import { mirror } from "./mirror";
@@ -23,6 +23,7 @@ export interface Room extends World {
   /** Makes the drawers, doors and the press answer to a click. */
   use: (game: Game) => void;
   movers: Movers;
+  uvLamp: (on: number) => void;
   m: Mats;
   /** The middle of an item's top, and which way it faces. */
   spot: (id: string) => { x: number; z: number; ry: number; w: number; d: number };
@@ -109,8 +110,8 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
       if (it.kind === "drawers") drawers(k, movers, m, s.w, s.d);
       if (it.kind === "table") table(k, movers, m, s.w, s.d);
       if (it.kind === "sink") sink(k, movers, m, s.w, s.d, 0.26, [-s.w / 4, s.w / 4]);
-      if (it.kind === "shallow") sink(k, movers, m, s.w, s.d, 0.1, [0]);
-      if (it.kind === "rack") rack(k, movers, m, s.w, s.d);
+      if (it.kind === "shallow") sink(k, movers, m, s.w, s.d, 0.1, []); // its tap comes with the wash trays
+      if (it.kind === "rack") rack(k, movers, m, s.w, s.d, id !== "darkRack");
       if (it.kind === "board") {
         k.box(s.w, 1.15, 0.018, m.birch, 0, 1.62, -0.055);
         k.box(s.w - 0.05, 1.1, 0.004, m.white, 0, 1.62, -0.044);
@@ -137,10 +138,8 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   }
 
   /* what stands on it */
-  const screen = new THREE.MeshBasicMaterial({ map: canvasTexture(256, 160, (c, w, h) => { c.fillStyle = "#f7f6f2"; c.fillRect(0, 0, w, h); c.fillStyle = "#1f5fa8"; c.fillRect(82, 22, 92, 116); c.fillStyle = "#fff"; c.beginPath(); c.arc(128, 80, 30, 0, 7); c.fill(); c.fillStyle = "#e3e1da"; c.fillRect(0, 0, w, 10); }) });
-  on("desk", () => laptop(k, m, screen, 0.36, 0, 0.04));
   const desk = spot("desk");
-  models.push(stand(scene, "printer", { w: 0.46 }, desk.x - 0.02, TOP, desk.z + 0.45, desk.ry, true));
+  models.push(stand(scene, "printer", { w: 0.46 }, desk.x - 0.02, TOP, desk.z - 0.35, desk.ry, true));
   const inks = INKS.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.3 }));
   on("ink", () => {
     // a shelf for the ten inks, and the stone they are rolled out on
@@ -161,9 +160,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   on("soak", () => pump(k, m, 0.95, 0, -0.31));
   on("silk", () => towelRoll(k, m, 0.76, 0, -0.3)); on("gel", () => towelRoll(k, m, 0.76, 0, -0.3)); on("plexi", () => towels(k, m, 0.68, 0, -0.26, 4));
   on("chem", () => { for (let i = 0; i < 5; i++) bottle(k, m.amber, i % 2 ? m.white : m.black, -0.6 + i * 0.12, 0, -0.2, i > 2 ? 1.25 : 1); towels(k, m, 0.55, 0, -0.1, 4); });
-  on("coat", () => { for (let i = 0; i < 2; i++) bottle(k, m.amber, i ? m.white : m.black, 0.5 + i * 0.11, 0, -0.2); });
-  const coat = spot("coat"), em = spot("emulsion");
-  models.push(stand(scene, "hake", { d: 0.23 }, coat.x + 0.2, TOP, coat.z - 0.05, 0.4));
+  const em = spot("emulsion");
   models.push(stand(scene, "fan", { h: 0.42 }, em.x + 0.62, TOP, em.z + 0.05, Math.PI - 0.5));
   models.push(stand(scene, "plant", { h: 0.75 }, wx(10.9), TOP - 0.24, wz(0.3), -0.8));
   models.push(stand(scene, "plant", { h: 0.62 }, wx(0.2), 1.5, wz(0.2), 0.8));
@@ -186,7 +183,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   };
   ["cyano-fern", "gel-coral", "cyano-ginkgo", "plexi-black", "gel-green"].forEach((f, i) => hang(f, X0, 1.62, wz(1.0 + i * 0.78), Math.PI / 2));
   ["cyano-lace", "screen-maple", "gel-violet"].forEach((f, i) => hang(f, wx(5.55 + i * 0.7), 1.62, Z0, 0));
-  ["cyano-monstera", "plexi-ochre"].forEach((f, i) => hang(f, wx(9.35 + i * 0.7), 1.62, Z1, Math.PI));
+  ["cyano-monstera", "plexi-ochre"].forEach((f, i) => hang(f, wx(8.3 + i * 0.7), 1.62, Z0, 0));
   const bd = spot("board");
   for (const [file, dz] of [["print-cyanotype.jpg", -0.5], ["print-screen.jpg", 0.45]] as const) {
     const tex = loadTex.load(`${import.meta.env.BASE_URL}samples/${file}`, () => scene.userData.wake?.());
@@ -218,9 +215,26 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   for (const [x, y, len] of [[3.8, 4.85, 2.1], [6.8, 4.85, 2.1], [3.8, 5.75, 2.1], [6.8, 5.75, 2.1], [3.4, 1.4, 2.1], [6.4, 1.4, 2.1], [9.0, 1.4, 1.8]]) lamp(k, m, wx(x), wz(y), len, 2.85, H);
   k.box(0.1, 0.3, 0.035, m.paintedSteel, wx(6), 1.95, dark.z1 - 0.02, { r: 0.012 });
   k.box(0.075, 0.24, 0.004, m.red, wx(6), 1.95, dark.z1 - 0.039, { r: 0 });
-  const r1 = add(new THREE.PointLight("#ff2312", 4.5, 6, 1.1)); r1.position.set(wx(6), 1.95, dark.z1 - 0.25);
-  const r2 = add(new THREE.HemisphereLight("#ff3a22", "#c01a0c", 1.1));
+  const r1 = add(new THREE.PointLight("#ff2300", 3.2, 6, 1.1)); r1.position.set(wx(6), 1.95, dark.z1 - 0.25);
+  const r2 = add(new THREE.HemisphereLight("#ff3000", "#c01a00", 0.8));
   r2.position.set(0, 1, 0);
+
+  // a UV lamp over the counter where film and paper are put together
+  const al = spot("align"), uvGlow = new THREE.MeshBasicMaterial({ color: "#2a2638" }), uvLight = add(new THREE.PointLight("#8f5cff", 0, 3, 1.4));
+  k.box(0.56, 0.05, 0.3, m.paintedSteel, al.x, 1.62, al.z + 0.12, { r: 0.008 });
+  for (const e of [-1, 1]) k.cyl(0.0012, H - 1.645, m.black, al.x + e * 0.22, (H + 1.645) / 2, al.z + 0.12, { seg: 5 });
+  const tube = add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.004, 0.24), uvGlow));
+  tube.position.set(al.x, 1.593, al.z + 0.12);
+  uvLight.position.set(al.x, 1.5, al.z + 0.1);
+  const uvLamp = (on: number) => { uvGlow.color.set("#2a2638").lerp(new THREE.Color(1.6, 1.0, 3.2), on); uvLight.intensity = on * 3.5; };
+
+  // a small amber lamp over the coating board: cyanotype is blind to it, and the yellow of the sensitizer shows
+  const cs = spot("coat");
+  k.box(0.3, 0.035, 0.1, m.paintedSteel, cs.x, 1.5, cs.z + 0.28, { r: 0.008 });
+  k.box(0.03, 0.03, 0.08, m.paintedSteel, cs.x, 1.5, cs.z + 0.32, { r: 0 });
+  k.box(0.26, 0.004, 0.07, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.3, 0.25) }), cs.x, 1.481, cs.z + 0.28, { r: 0 });
+  const amber = add(new THREE.PointLight("#ffa200", 1.5, 2.4, 1.5));
+  amber.position.set(cs.x, 1.42, cs.z + 0.2);
 
   /* the curtain */
   const cw = door.x1 - door.x0 + 0.16, cg = new THREE.PlaneGeometry(cw, door.h + 0.02, 90, 1);
@@ -285,7 +299,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   const old = { wood: m.birch, woodDark: m.plinth, steel: m.steel, white: m.white, black: m.black, glass: m.glass, cork: m.birch, enamel: m.paintedSteel };
   return {
     scene, solids, floors, mats: old, sun, blind: new THREE.Object3D(), clock: { minute: new THREE.Object3D(), hour: new THREE.Object3D() }, apron: new THREE.Group(),
-    table: () => new THREE.Group(), named: (at, from) => at.z > Z1 === from.z > Z1 && Math.hypot(at.x - from.x, at.z - from.z) < 3.2, relight: () => { renderer.shadowMap.needsUpdate = true; }, tick, ready: Promise.all(models).then(reflect), use: (g) => uses.forEach((f) => f(g)), movers, m, spot,
+    table: () => new THREE.Group(), named: (at, from) => at.z > Z1 === from.z > Z1 && Math.hypot(at.x - from.x, at.z - from.z) < 3.2, relight: () => { renderer.shadowMap.needsUpdate = true; }, tick, ready: Promise.all(models).then(reflect), use: (g) => uses.forEach((f) => f(g)), movers, m, spot, uvLamp,
   };
 }
 

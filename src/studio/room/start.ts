@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { loadFilms } from "../film";
 import { Game } from "../game";
-import { setupPaper } from "./steps/paper";
+import { setupRoomCyanotype } from "./steps/cyano";
 import { EYES, OWN_EYES, loadAvatar } from "./avatar";
 import { ITEMS, wx, wz } from "./plan";
 import { buildRoom, type Room } from "./room";
@@ -20,7 +20,7 @@ export function startRoom(canvas: HTMLCanvasElement, projectId?: string) {
   game.camera.layers.enable(OWN_EYES);
   game.ticks.push((dt) => room.tick(dt, game.pos));
   room.use(game);
-  const process = loadFilms(projectId).then((films) => setupPaper(game, room, films));
+  const process = loadFilms(projectId).then((films) => setupRoomCyanotype(game, room, films));
   // No names floating over things: the room should say what it is by how it looks.
   const ready = Promise.all([room.ready, process, loadAvatar().then((me) => {
     if (!me) return;

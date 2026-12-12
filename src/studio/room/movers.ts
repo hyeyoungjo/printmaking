@@ -78,7 +78,8 @@ export class Movers {
   }
   /** Makes each of them something you can click. */
   use(game: Game) {
-    for (const x of this.list) game.add({ obj: x.proxy, quiet: true, reach: 1.75, label: () => (x.busy ? null : x.kind === "shelf" ? (x.open ? "Lower" : "Lift") : x.open ? "Close" : "Open"), use: () => {
+    const carrying = () => game.hand.children.some((c) => !c.userData.hand && c.visible); // hands full: the room keeps out of the way
+    for (const x of this.list) game.add({ obj: x.proxy, quiet: true, reach: 1.75, label: () => (x.busy || carrying() ? null : x.kind === "shelf" ? (x.open ? "Lower" : "Lift") : x.open ? "Close" : "Open"), use: () => {
       const to = x.open ? 0 : 1, i = x.stack?.indexOf(x) ?? 0;
       // a tray takes those above it up with it, and those below it down
       const all = x.stack ? x.stack.filter((y, j) => y.open !== to && (to ? j >= i : j <= i)) : [x];

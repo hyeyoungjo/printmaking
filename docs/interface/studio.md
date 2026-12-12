@@ -90,3 +90,14 @@ the gesture, almost no text, sound. Add: a first-person room, and a print at the
   A mirror by the aprons shows the whole of you, and your own eyes see the same body without its head.
   Shaped objects are model files kept outside the repository for now; a missing one is skipped. Pictures:
   `demos/room-look.ts`. Measured on an M4: 2 s to load, 35 draw calls, about 145,000 triangles, 60 fps, also at the mirror.
+- 2026-12-12: **cyanotype works end to end in the new room** (`?room`). The steps are the ones written for the first
+  studio; each station now asks a `Zone` where it stands (`cyano.ts`), so another room can move it without touching
+  the step (`room/steps/cyano.ts`). New: paper is torn to size against a ruler first (`room/steps/paper.ts`) and keeps
+  its deckle edge; coating is under an amber lamp in the darkroom; drying on the dark rack; exposure under a UV lamp
+  (about 5 minutes); washing in the wide shallow sink; drying on the rack, whose trays lift. The room also has opening
+  drawers and doors, a press whose wheel carries the bed and whose felts fold back over the roller, a recorded walk on
+  the user's own body, light kept to its room, light bounced between walls, and a view of the Flatirons.
+  Checked by `demos/room-cyano.ts` (plays every step, the tearing with the real mouse) and, for the first studio,
+  `demos/studio-walk.ts` and `demos/studio-silk.ts`, which still pass.
+- Not done in the new room: screen print, plexiglass monotype, gel plate monotype; first-person hands (the body is
+  there, the hands that hold a brush are not); remembering anything after a reload; a real phone.

@@ -78,7 +78,7 @@ export function sink(k: Kit, v: Movers, m: Mats, w: number, d: number, deep: num
 }
 /** A drying rack: many wire shelves in a white frame, on castors. */
 export const RACK = { base: 0.24, gap: 0.085, n: 15 };
-export function rack(k: Kit, v: Movers, m: Mats, w: number, d: number) {
+export function rack(k: Kit, v: Movers, m: Mats, w: number, d: number, lift = true) {
   const h = RACK.base + RACK.gap * RACK.n + 0.03;
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
@@ -90,7 +90,12 @@ export function rack(k: Kit, v: Movers, m: Mats, w: number, d: number) {
   k.box(w - 0.026, 0.02, 0.02, m.paintedSteel, 0, 0.1, -d / 2 + 0.013); k.box(w - 0.026, 0.02, 0.02, m.paintedSteel, 0, h - 0.01, -d / 2 + 0.013);
   // each shelf is a sprung wire tray hinged at the back: lift one and those above go up with it
   const stack: unknown[] = [];
-  for (let i = 0; i < RACK.n; i++) v.shelf(k.local(0, RACK.base + i * RACK.gap, 0), w - 0.06, d - 0.04, stack);
+  for (let i = 0; i < RACK.n; i++) {
+    const y = RACK.base + i * RACK.gap, W = w - 0.06, D = d - 0.04;
+    if (lift) { v.shelf(k.local(0, y, 0), W, D, stack); continue; }
+    for (const s of [-1, 1]) { k.box(W, 0.007, 0.007, m.chrome, 0, y, s * D / 2, { r: 0 }); k.box(0.007, 0.007, D, m.chrome, s * W / 2, y, 0, { r: 0 }); }
+    for (let j = 1; j < 14; j++) k.box(0.003, 0.003, D, m.chrome, -W / 2 + (W / 14) * j, y, 0, { r: 0 });
+  }
 }
 export function stool(k: Kit, m: Mats, x: number, z: number) {
   k.place(x, z, x * 3, () => {

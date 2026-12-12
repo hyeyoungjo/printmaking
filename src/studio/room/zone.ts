@@ -16,7 +16,7 @@ vec3 zoneAt = cameraPosition - transpose( mat3( viewMatrix ) ) * vViewPosition;
 zoneAt = cameraPosition; // the curtain shows each room its own side
 #endif
 bool zoneDark = zoneAt.z > ${z} && zoneAt.x > ${x};
-#define ZONE( c ) ( ( c.g < c.r * 0.15 ) == zoneDark ? 1.0 : 0.0 )`);
+#define ZONE( c ) ( ( c.b < 0.0005 ) == zoneDark ? 1.0 : 0.0 ) // the darkroom's lamps are the ones with no blue in them at all`);
   put("lights_fragment_begin", "getPointLightInfo( pointLight, geometryPosition, directLight );", "getPointLightInfo( pointLight, geometryPosition, directLight );\n\t\tdirectLight.color *= ZONE( pointLight.color );");
   put("lights_fragment_begin", "getDirectionalLightInfo( directionalLight, directLight );", "getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= ZONE( directionalLight.color );");
   put("lights_fragment_begin", "irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );", "irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal ) * ZONE( hemisphereLights[ i ].skyColor );");

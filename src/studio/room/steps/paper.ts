@@ -49,7 +49,7 @@ class Flap {
   }
 }
 
-export function setupPaper(game: Game, room: Room, films: Films) {
+export function setupPaper(game: Game, room: Room, films: Films, onTake: (sheet: Sheet) => void) {
   const at = room.spot("paper"), G = new THREE.Group();
   G.position.set(at.x, TOP + 0.001, at.z);
   G.rotation.y = at.ry;
@@ -160,11 +160,11 @@ export function setupPaper(game: Game, room: Room, films: Films) {
       done.sheet = sheet;
       sfx.paper();
       game.carry(sheet.mesh);
-      game.setHud({ objective: "Carry the paper into the darkroom", items: ["Paper"] });
+      onTake(sheet);
+      game.setHud({ objective: "Coat the paper in the darkroom, behind the curtain" });
       game.stepBack();
     },
   };
   game.stand(aim, station, () => (done.sheet ? null : q.sheet ? "Go on tearing the paper" : "Take a sheet of paper"));
-  game.setHud({ objective: "Tear a sheet of paper to size" });
-  return { done, station };
+  return { done, station, again: () => { done.sheet = null; } };
 }
