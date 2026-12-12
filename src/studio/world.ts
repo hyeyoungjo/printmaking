@@ -59,7 +59,7 @@ export function buildWorld(renderer: THREE.WebGLRenderer): World {
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   add(ground);
-  const wall = std(plaster("#e9e6dc", 3, [3, 1.5]), 0.95), dark = std(plaster("#3a3c3f", 4, [2, 1.5]), 0.95);
+  const wall = std(plaster("#dcd7c9", 3, [3, 1.5]), 0.95), dark = std(plaster("#3a3c3f", 4, [2, 1.5]), 0.95);
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), std("#dddad0", 1));
   ceil.rotation.x = Math.PI / 2;
   ceil.position.y = h;
@@ -103,7 +103,7 @@ export function buildWorld(renderer: THREE.WebGLRenderer): World {
   for (const [w2, d2, x, z] of [[W, 0.02, 0, z0 + 0.01], [W, 0.02, 0, z1 - 0.01], [0.02, D, x0 + 0.01, 0], [0.02, D, x1 - 0.01, 0]] as const) add(box(w2, 0.09, d2, mats.woodDark, x, 0.045, z, false));
 
   // light
-  add(new THREE.HemisphereLight("#fff4e2", "#5b5a55", 0.7));
+  add(new THREE.HemisphereLight("#fff4e2", "#4d4b46", 0.6));
   const sun = new THREE.DirectionalLight("#fff1d6", 4.6); // high and steep, so it falls on the table under the window
   sun.position.set(x1 + 5.1, 10.9, wz - 1.0);
   sun.target.position.set(x1 - 0.4, 0.9, wz);

@@ -33,3 +33,4 @@
 .st-steps li.done { color: var(--muted); text-decoration: line-through; }
 .st-steps li.now { font-weight: 700; }
 @media (max-width: 700px) { .st-steps { left: 10px; right: 10px; gap: 10px; font-size: 13px; } .st-top { flex-wrap: wrap; } }
+.st-esc { align-self: center; padding: 3px 10px; background: rgba(31, 35, 38, .7); color: #fff; border-radius: 12px; font-size: 12.5px; pointer-events: none; }

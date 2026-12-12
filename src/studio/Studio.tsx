@@ -65,6 +65,7 @@ export default function Studio({ projectId }: { projectId?: string }) {
             {hud.objective && <p className="st-goal">{hud.objective}</p>}
             {hud.items.map((i) => <span key={i} className="st-item">{i}</span>)}
             <span className="spacer" />
+            {hud.locked && <span className="st-esc">Esc frees the mouse</span>}
             <button className="btn small" aria-expanded={steps} onClick={() => setSteps(!steps)}>Steps</button>
             <button className="btn small" onClick={() => { setMuted(!muted); setMute(!muted); }}>{muted ? "Sound off" : "Sound on"}</button>
             <a className="btn small" href={back}>Image editor</a>

@@ -48,6 +48,9 @@ the gesture, almost no text, sound. Add: a first-person room, and a print at the
 - Measured: 60 fps at 1.5x on an M4; without a graphics card (SwiftShader) the resolution steps down to 0.8x and it
   holds about 54 fps. 25-70 draw calls, about 1,200 triangles, the studio chunk is 165 kB gzipped. Touch (thumb stick,
   drag to look, tap) and real mouse input were driven through Playwright.
-- Previews: `docs/demos/studio-cyanotype.mp4`, `docs/demos/studio-screenprint.mp4` (the test walks, recorded; no sound).
+- Previews: `docs/demos/studio-cyanotype.mp4`, `docs/demos/studio-screenprint.mp4` (the test walks, recorded; no sound),
+  and the two prints they made: `studio-cyanotype-print.jpg`, `studio-screenprint-print.jpg`.
+- Try it: `npx vite --port 5179`, then open `http://localhost:5179/#/studio`. The editor has a **Studio** button.
+- The branch is not merged: `main` deploys to the public site, so that waits for a yes.
 - Not done: nothing is remembered after a reload; washing the ink out of the screen; more than one color on a print;
   hands; a phone has not been tried for real.
