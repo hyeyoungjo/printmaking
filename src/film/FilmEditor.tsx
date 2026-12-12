@@ -271,6 +271,7 @@ export default function FilmEditor({ project }: { project?: Project }) {
         </span>
         <span className={`save-state ${saveState}`} role="status">{SAVE_TEXT[saveState]}</span>
         <span className="spacer" />
+        <span className="by">Developed by <a href="https://hyeyoungjo.com" target="_blank" rel="noopener noreferrer">Hye-Young</a></span>
         <Support />
       </header>
 

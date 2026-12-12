@@ -288,10 +288,14 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .pane-head { flex-wrap: wrap; }
 
 /* ---------- maker space ---------- */
-/* Panel names are marker on masking tape */
+/* Panel names are marker on masking tape. The tape is as light as the panels, so a dark edge
+   carries its shape for anyone who can't see the yellow. */
 .panel.left .panel-head h2, .pane-head h2 {
-  padding: 3px 16px 2px 13px; font-size: 16px; font-weight: 700; color: var(--ink);
-  background: var(--tape); rotate: -1.6deg;
+  position: relative; isolation: isolate; overflow: visible; padding: 3px 16px 2px 13px; font-size: 16px; font-weight: 700; color: var(--ink);
+  rotate: -1.6deg; filter: drop-shadow(0 0 .6px var(--ink)) drop-shadow(0 0 .6px var(--ink)) drop-shadow(0 0 .4px var(--ink)) drop-shadow(0 1px 1px rgba(31, 35, 38, .35));
+}
+.panel.left .panel-head h2::before, .pane-head h2::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; background: var(--tape);
   clip-path: polygon(0 0, 100% 0, 98.5% 14%, 100% 30%, 98% 48%, 100% 66%, 98.5% 84%, 100% 100%, 0 100%, 1.5% 82%, 0 64%, 2% 46%, 0 28%, 1.5% 12%);
 }
 .preview .pane-head h2 { rotate: 1.2deg; }
@@ -410,3 +414,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 /* The form is drawn at its own size and scaled down whole, so it neither reflows nor scrolls */
 .support-frame { width: 290px; height: min(553px, calc(100vh - 120px)); overflow: auto; }
 .support-frame iframe { display: block; width: 340px; height: 650px; border: 0; scale: .853; transform-origin: 0 0; margin: 0 -50px -96px 0; }
+
+.by { flex: none; font-size: 13px; color: var(--muted); }
+.by a { color: var(--ink); text-underline-offset: 3px; }
+@media (max-width: 1100px) { .by { display: none; } }
