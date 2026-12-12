@@ -48,6 +48,7 @@ export class Game {
   scene: THREE.Scene;
   body = new THREE.Group(); // follows the walker, turning but never tilting: the apron hangs from it
   hand = new THREE.Group(); // what is being carried, in the corner of the view
+  skin = new THREE.MeshStandardMaterial({ color: "#e0b090", roughness: 0.6 });
   hud: Hud = { objective: "", prompt: null, mode: "walk", station: null, hint: null, locked: false, touch: false, later: null, items: [], actions: [], meter: null, finished: null, progress: { cyano: 0, silk: 0 }, moved: false };
   onHud: (h: Hud) => void = () => {};
   pos = new THREE.Vector3(-1.5, 0, 2.2);
@@ -96,6 +97,19 @@ export class Game {
     this.scene.userData.wake = () => this.wake();
     this.scene.add(this.camera, this.body);
     this.camera.add(this.hand);
+    // What shows of your own hands: a thumb over the edge of whatever you carry, and the heel of the palm under it.
+    for (const side of [-1, 1]) {
+      const g = new THREE.Group(), thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.045, 4, 10), this.skin), palm = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), this.skin);
+      thumb.position.set(0, 0.012, 0.012); // on top of the sheet
+      thumb.rotation.z = side * 0.55;
+      palm.scale.set(0.9, 1.0, 0.3); // under it, showing only past the near edge
+      palm.position.set(-side * 0.016, -0.045, -0.014);
+      g.add(thumb, palm);
+      if (side < 0) { g.position.set(-0.165, -0.232, -0.408); g.rotation.x = -1.05; } else { g.position.set(0.235, -0.318, -0.497); g.rotation.set(-1.1, -0.3, 0.1); }
+      g.visible = false;
+      g.userData.hand = side;
+      this.hand.add(g);
+    }
     this.camera.rotation.order = "YXZ";
     this.hud.touch = this.noLock;
     this.world.relight();
@@ -169,6 +183,7 @@ export class Game {
     }
     for (const f of this.ticks) if (f(dt)) active = true;
     if (!active) { this.slow = this.fast = 0; return; }
+    for (const h of this.hand.children) if (h.userData.hand) h.visible = this.hud.mode === "walk" && this.hand.children.some((c) => !c.userData.hand && c.visible && Math.sign(c.position.x) === h.userData.hand);
     this.place();
     this.renderer.render(this.scene, this.camera);
     this.stats.frames++;

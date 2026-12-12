@@ -31,7 +31,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
     hung: [] as Sheet[],
   };
   const goal = (objective: string, step: number) => game.setHud({ objective, progress: { ...game.hud.progress, cyano: step } });
-  const need = (text: string | null) => (text === null ? null : worn() ? text : "Put on an apron first");
+  const need = (text: string | null) => (text === null ? null : worn() ? text : "Apron and gloves first");
   const items = pocket.show;
 
   /* ---------- the desk: the design, and the printer that puts it on film ---------- */
@@ -336,6 +336,17 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
     cord.position.set(ROOM.x1 - 0.06, 1.72, 0.47);
     scene.add(cord);
     const blindAction = () => game.setHud({ actions: game.station === frame && q.where === "frame" && (f.closed || f.blind > 0.5) ? [{ id: "blind", label: f.blind > 0.5 ? "Lower the blind" : "Raise the blind" }] : [] });
+    const sunDir = game.world.sun.target.position.clone().sub(game.world.sun.position).normalize();
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: "#fff1cf", transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    shaft.geometry.translate(0.5, 0.5, 0.5);
+    shaft.matrixAutoUpdate = false;
+    shaft.frustumCulled = false;
+    scene.add(shaft);
+    const beam = () => {
+      const open = 1.23 * f.blind, len = (1.02 + open) / -sunDir.y;
+      shaft.matrix.makeBasis(v3(0, 0, 1.7), v3(0, Math.max(0.001, open), 0), sunDir.clone().multiplyScalar(len)).setPosition(ROOM.x1, 1.02, -1.35);
+      (shaft.material as THREE.MeshBasicMaterial).opacity = 0.055 * f.blind;
+    };
     const setBlind = (up: boolean) => {
       if (f.moving) return;
       f.moving = true;
@@ -346,6 +357,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
         game.world.blind.scale.y = 1 - 0.93 * f.blind;
         cord.position.y = 1.72 - 0.12 * Math.sin(k * Math.PI);
         game.world.relight();
+        beam();
       }, () => { f.moving = false; game.refreshHint(); blindAction(); });
     };
     game.add({ obj: cord, reach: 2.6, label: () => need(f.blind > 0.5 ? "Lower the blind" : "Raise the blind"), use: () => worn() && setBlind(f.blind < 0.5) });
@@ -409,7 +421,9 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
     game.ticks.push((dt) => {
       if (f.blind > 0.5) { f.bird -= dt; if (f.bird < 0) { f.bird = 1.5 + Math.random() * 5; sfx.bird(); } }
       if (f.blind < 0.05 || q.where !== "frame") return false;
+      const before = f.minutes;
       f.minutes += dt * f.blind;
+      if (before < 12 && f.minutes >= 12) sfx.ding(); // the kitchen timer: about right for this sun
       f.acc += dt * f.blind;
       if (f.acc > 0.25) {
         q.sheet.expose(f.acc * (0.5 / 12), f.film ? filmTex : null, f.closed ? 0.0025 : 0.014);

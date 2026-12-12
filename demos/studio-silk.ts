@@ -18,7 +18,7 @@ const line = (a: [number, number, number], c: [number, number, number], k = 24) 
 const hud = () => p.evaluate(`JSON.stringify((({ objective, hint, prompt, actions, meter, items }) => ({ objective, hint, actions, meter, items }))(window.__studio.hud))`);
 const action = (id: string) => p.evaluate(`window.__studio.station.action(${JSON.stringify(id)})`);
 
-await act('apron'); await wait(1200);
+await act('apron'); await wait(1200); await act('gloves'); await wait(500);
 await act('Print the film'); await wait(3200); await act('Take the film'); await wait(900); console.log(await hud());
 await act('Coat the screen'); await wait(1100); await shot('stand');
 await act('scoop coater'); await wait(300);

@@ -52,5 +52,7 @@ the gesture, almost no text, sound. Add: a first-person room, and a print at the
   and the two prints they made: `studio-cyanotype-print.jpg`, `studio-screenprint-print.jpg`.
 - Try it: `npx vite --port 5179`, then open `http://localhost:5179/#/studio`. The editor has a **Studio** button.
 - The branch is not merged: `main` deploys to the public site, so that waits for a yes.
+- Prep is part of it: apron, then gloves (the thumb you see on what you carry turns glove-blue). Stations pull the eye
+  back on narrow screens so every tool is in view. A bell rings at the usual exposure time (12 min sun, 5 min UV).
 - Not done: nothing is remembered after a reload; washing the ink out of the screen; more than one color on a print;
   hands; a phone has not been tried for real.

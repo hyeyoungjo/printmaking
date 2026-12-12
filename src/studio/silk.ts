@@ -27,7 +27,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
   const screen = new Screen(r, films.aspect, mats.steel);
   const q = { where: "stand" as "stand" | "hand" | "drawer" | "unit" | "sink" | "press" };
   const goal = (objective: string, step: number) => game.setHud({ objective, progress: { ...game.hud.progress, silk: step } });
-  const need = (text: string | null) => (text === null ? null : worn() ? text : "Put on an apron first");
+  const need = (text: string | null) => (text === null ? null : worn() ? text : "Apron and gloves first");
   const inHand = (stage: Screen["stage"]) => q.where === "hand" && screen.stage === stage;
   const carry = (done?: () => void) => { q.where = "hand"; game.give(screen.group, game.hand, v3(0.27, -0.27, -0.62), new THREE.Euler(-1.1, -0.3, 0.1), 0.5, 0.55, done); };
 
@@ -230,6 +230,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
     game.ticks.push((dt) => {
       hiss("uv", u.on ? 0.05 : 0, 120, 4);
       if (!u.on) return false;
+      if (u.minutes < 5 && u.minutes + dt >= 5) sfx.ding(); // the unit's timer
       u.minutes += dt;
       u.acc += dt;
       if (u.acc > 0.25) { screen.expose(u.acc * 0.1, u.film ? filmTex : null); u.acc = 0; }
