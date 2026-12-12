@@ -29,6 +29,23 @@ the gesture, almost no text, sound. Add: a first-person room, and a print at the
 | Print | hinge clamps, small off-contact gap; flood stroke to fill the mesh, then one firm print stroke with the squeegee at 60-75° | pour ink, flood, pull |
 | Rack | prints dry on a rack; wash the screen before the ink dries in it | rack |
 
+## Direction (2026-12-12, from the user's own classes)
+- **Four processes, the ones the user has learned**: cyanotype, screen print, monotype from a plexiglass plate (found
+  objects such as plants and plastic, oil-based ink, etching press), monotype from a gel plate (magazine transfer,
+  acrylic paint, rubbed by hand). A new one is added each time the user learns it.
+- **Modular.** The floor plan is data: a station has a kind, a place and a direction. A process is a list of steps,
+  each naming the station it needs, so stations are shared (rack, sinks, UV unit) and a new process adds only its
+  own steps and any station that is missing. Moving furniture never touches a process.
+- **It explains itself, like a good first-person game.** No dialogs, no paragraphs. The next thing to use stands out
+  in the room, tools snap to where they go, materials answer at once, and a short gesture is shown only when someone
+  is stuck. Text is the last resort.
+- **The room**: a closed darkroom (door, red safelight, fan, its own rack, UV unit for paper and screens); a large
+  central table under glass, kept clean; an etching press; a wide shallow sink for soaking paper and washing
+  cyanotypes, a clean sink, a dirty sink with orange hand cleaner; towels and cloths in reach everywhere. Cleaning up
+  is the last step of each inky process.
+- Dressed from the start: apron and gloves on.
+- Models come from pictures the user has approved, one object per picture (`studio-props/`, not in git).
+
 ## How it is built
 - `src/studio/`, its own chunk: the editor downloads none of it. three.js, WebGL2. No model or sound files: geometry,
   textures and sound are made in code.
