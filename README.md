@@ -4,7 +4,9 @@ Turn photos into film for cyanotype and screen printing, in your browser.
 
 **[printmaking.hyeyoungjo.com](https://printmaking.hyeyoungjo.com)**
 
-![The workbench with a photo cut out over a pattern, next to the film and the finished print](public/cover.png)
+![One photo as a collage on film, then as a cyanotype and a screen print](public/cover.png)
+
+![The workbench with the example open](docs/screenshot.png)
 
 Your photos never leave your computer. There is no account and no server.
 
@@ -44,4 +46,4 @@ The first cutout downloads a model (88 MB) from Hugging Face and keeps it in the
 
 ## License
 
-The code is [MIT](LICENSE). The sample photo in `public/samples` is © Hye-Young Jo and is not covered by that license.
+The code is [MIT](LICENSE). The photo and artwork in `public/samples` and the pictures above are © Hye-Young Jo and are not covered by that license.

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 const PAGE = "https://ko-fi.com/heyyoungsoul";
 
 /** Opens Ko-fi's form in a small window over the page. Nothing from Ko-fi loads before that. */
-export default function Support({ up = false }: { up?: boolean }) {
+export default function Support() {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
 
@@ -30,7 +30,7 @@ export default function Support({ up = false }: { up?: boolean }) {
       {open && (
         <>
           <div className="support-away" onClick={() => setOpen(false)} />
-          <div className={`support-pop ${up ? "up" : ""}`} role="dialog" aria-label="Buy me a coffee">
+          <div className="support-pop" role="dialog" aria-label="Buy me a coffee">
             <div className="support-head">
               <a href={PAGE} target="_blank" rel="noopener noreferrer">Open in Ko-fi</a>
               <button className="icon" aria-label="Close" onClick={() => setOpen(false)}>×</button>

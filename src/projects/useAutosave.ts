@@ -24,7 +24,7 @@ export function useAutosave(id: string, work: Work, isSaved: boolean, snapshot: 
       if (!exists.current) {
         exists.current = true;
         // Reloading should come back to this project. replaceState does not remount the editor.
-        if (location.hash === "#/film") history.replaceState(null, "", `#/film/${id}`);
+        if (!location.hash.startsWith("#/film/")) history.replaceState(null, "", `#/film/${id}`);
         navigator.storage?.persist?.().catch(() => {});
       }
       if (last.current === w) setState("saved");

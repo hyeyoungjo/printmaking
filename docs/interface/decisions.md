@@ -16,6 +16,7 @@ Approved 2026-12-11. Reopen only with a reason that is not listed here.
 - Everything runs in the browser, on any computer. No account, no upload.
 
 ## Rejected
+- A start page: people come to use the tool, so it opens right away. The introduction is behind **?**.
 - Fixed steps (arrange, adjust, film): collage goes back and forth.
 - One canvas switching between color, print and negative: workbench and preview became impossible to tell apart.
 - Side by side and Fill buttons: the grid already does both.

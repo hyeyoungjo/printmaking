@@ -1,0 +1,42 @@
+import type { Locator, Page } from 'playwright';
+
+/** The sheet every shot is about: the sample photo cut out over an ornament drawn in one stroke. */
+export interface Hands { click(t: Locator, hold?: number): Promise<void>; hold(ms: number): Promise<void> }
+
+export const ui = (page: Page) => ({
+  sample: page.getByText('Try it with this photo'),
+  cut: page.getByText('Cut out the subject'),
+  working: page.locator('.progress'),
+  addPattern: page.getByRole('button', { name: '+ Pattern' }),
+  own: page.getByRole('button', { name: 'Make your own' }),
+  leaves: page.getByRole('radio', { name: 'Leaves' }),
+  eight: page.getByRole('radio', { name: 'Mirrored and repeated 8 times' }),
+  pad: page.locator('.tile-pad'),
+  photoLayer: page.locator('.layer-main', { hasText: 'Haru and me' }),
+  negative: page.getByRole('button', { name: 'Make all negative' }),
+  screen: page.getByRole('radio', { name: 'Screen print' }),
+  halftone: page.getByRole('button', { name: 'Use halftone' }),
+  positive: page.getByRole('button', { name: 'Make all positive' }),
+  red: page.getByRole('button', { name: 'Red ink' }),
+  exportButton: page.locator('.bench-tools .primary'),
+});
+
+/** One stroke on the tile, in tile units (0..100). */
+export async function drawMotif(page: Page, pace = 26) {
+  const b = (await ui(page).pad.boundingBox())!, k = b.width / 152;
+  const at = (x: number, y: number) => [b.x + (x + 26) * k, b.y + (y + 26) * k] as const;
+  const pts: [number, number][] = [[53, 44], [58, 34], [67, 26], [70, 14], [62, 7], [53, 9]];
+  await page.mouse.move(...at(...pts[0]), { steps: 12 });
+  await page.mouse.down();
+  for (let i = 1; i < pts.length; i++) {
+    for (let s = 1; s <= 8; s++) {
+      const [a, c] = [pts[i - 1], pts[i]];
+      await page.mouse.move(...at(a[0] + ((c[0] - a[0]) * s) / 8, a[1] + ((c[1] - a[1]) * s) / 8));
+      await page.waitForTimeout(pace);
+    }
+  }
+  await page.mouse.up();
+}
+
+/** Same ornament and same shuffle on every take. */
+export const FIXED_RANDOM = `(() => { let s = 7; Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })()`;

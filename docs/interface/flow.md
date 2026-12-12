@@ -1,9 +1,8 @@
 # Flow — printmaking.hyeyoungjo.com
 
-## 0. Home `/`
-- Sees: site title, one card per tool. First tool: **Photo → Film** (cyanotype & screen print).
-- Does: start new, continue something under **Your work** (saved in this browser), or open a `.printmaking` file.
-- Borrows: plain tool index (no reference needed).
+## 0. Arrival `/`
+- The editor opens at once, empty. There is no start page. **?** (top right) explains what the app is, shows one artwork as photo, film,
+  cyanotype and screen print, and opens that artwork as an editable project. Saved work is under **Open**.
 
 ## 1. Photo → Film `/film`
 One editor screen. Canvas = the sheet of paper. (Squoosh layout, Photopea layers.)

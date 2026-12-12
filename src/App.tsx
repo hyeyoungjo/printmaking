@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import Home from "./home/Home";
 import FilmEditor from "./film/FilmEditor";
 import { loadProject, type Project } from "./projects/store";
 
@@ -27,10 +26,10 @@ function SavedFilm({ id }: { id: string }) {
   if (project === "loading") return null;
   if (project === null || project === "failed") {
     return (
-      <div className="home">
+      <div className="page">
         <h1 className="missing">This project isn't in this browser</h1>
-        <p>It may have been deleted, or saved in another browser. If you have its file, open it from the home page.</p>
-        <a className="btn primary" href="#/">Go to the home page</a>
+        <p>It may have been deleted, or saved in another browser. If you have its file, use Open.</p>
+        <a className="btn primary" href="#/film">Start a new one</a>
       </div>
     );
   }
@@ -41,5 +40,5 @@ export default function App() {
   const { path, n } = useRoute();
   const id = path.match(/^\/film\/([\w-]+)$/)?.[1];
   if (id) return <SavedFilm key={n} id={id} />;
-  return path.startsWith("/film") ? <FilmEditor key={n} /> : <Home />;
+  return <FilmEditor key={n} />;
 }

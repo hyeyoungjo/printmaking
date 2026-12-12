@@ -28,3 +28,6 @@ test-photos/
 
 # Screenshots of other products, gathered as references: not ours to publish
 docs/interface/references*
+demos/node_modules
+docs/demos/.raw-*
+docs/demos/storyboard

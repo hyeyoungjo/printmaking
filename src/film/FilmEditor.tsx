@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Brayer from "../Brayer";
+import About, { openExample } from "../About";
 import Support from "../Support";
 import { DrawPanel, PatternPanel } from "../art/ArtPanels";
 import { artBlob, refill, sameArt, type Art } from "../art/art";
@@ -25,7 +26,7 @@ import { useAutosave } from "../projects/useAutosave";
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 
-const SAMPLE = `${import.meta.env.BASE_URL}samples/haru-and-me.jpg`;
+const EXAMPLE = `${import.meta.env.BASE_URL}samples/cyanotype.jpg`;
 
 const INITIAL: Settings = {
   process: "cyanotype", paper: "letter",
@@ -38,6 +39,8 @@ export default function FilmEditor({ project }: { project?: Project }) {
   const [id] = useState(() => project?.id ?? crypto.randomUUID());
   const [name, setName] = useState(project?.name ?? "Untitled");
   const [opening, setOpening] = useState(false);
+  const [about, setAbout] = useState(false);
+  const closeAbout = useCallback(() => setAbout(false), []);
   const [s, setS] = useState<Settings>(project?.settings ?? INITIAL);
   const [sheet, setSheet] = useState<Sheet>(project?.sheet ?? { id: uid(), orientation: "portrait", auto: true, layers: [] });
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -257,7 +260,7 @@ export default function FilmEditor({ project }: { project?: Project }) {
   return (
     <div className="editor">
       <header className="topbar">
-        <a href="#/" className="brand" aria-label="Printmaking home"><Brayer size={28} /> Printmaking</a>
+        <span className="brand"><Brayer size={28} /> Printmaking</span>
         <nav className="file-menu" aria-label="Project">
         <a className="btn small" href="#/film">New</a>
         <button className="btn small" onClick={() => setOpening(true)}>Open</button>
@@ -273,6 +276,7 @@ export default function FilmEditor({ project }: { project?: Project }) {
         <span className="spacer" />
         <span className="by">Developed by <a href="https://hyeyoungjo.com" target="_blank" rel="noopener noreferrer">Hye-Young</a></span>
         <Support />
+        <button className="btn small help" aria-label="About Printmaking" title="What is this?" onClick={() => setAbout(true)}>?</button>
       </header>
 
       <LayersPanel layers={layers} s={s} orientation={sheet.orientation} selectedId={selectedId}
@@ -303,8 +307,8 @@ export default function FilmEditor({ project }: { project?: Project }) {
               <label className="btn primary">Choose photos
                 <input type="file" accept="image/*" multiple hidden onChange={(e) => e.target.files && addFiles(e.target.files)} />
               </label>
-              <button className="sample" onClick={() => addPhoto("Haru and me", SAMPLE, null)}>
-                <img src={SAMPLE} alt="" /> Try it with this photo
+              <button className="sample" onClick={() => openExample().catch(() => setToast("Couldn't open the example. Check your connection."))}>
+                <img src={EXAMPLE} alt="" /> Or open this example
               </button>
             </div>
           ) : null}
@@ -371,6 +375,7 @@ export default function FilmEditor({ project }: { project?: Project }) {
         <ExportDialog s={s} set={set} name={name.trim() || "Untitled"} job={job} onClose={() => setExporting(false)}
           onDone={(msg) => { setExporting(false); setToast(msg); }} />
       )}
+      {about && <About onClose={closeAbout} />}
       {opening && <OpenDialog currentId={id} onClose={() => setOpening(false)} onError={setToast} />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
