@@ -1,7 +1,7 @@
 # Flow — printmaking.hyeyoungjo.com
 
 ## 0. Arrival `/`
-- The editor opens at once, empty. There is no start page. **?** (top right) explains what the app is, shows one artwork as photo, film,
+- The editor opens at once, empty. There is no start page. **About** (top left) explains what the app is, shows one artwork as photo, film,
   cyanotype and screen print, and opens that artwork as an editable project. Saved work is under **Open**.
 
 ## 1. Photo → Film `/film`

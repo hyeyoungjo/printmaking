@@ -383,7 +383,6 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 @media (max-width: 1100px) { .by { display: none; } }
 
 .page { max-width: 640px; margin: 0 auto; padding: 12vh 28px; }
-.help { width: 28px; padding: 0; font-size: 16px; font-weight: 800; }
 /* ---------- about ---------- */
 .dialog.about { position: relative; width: min(900px, 94vw); max-height: 96vh; overflow: auto; padding: 22px 34px 22px; }
 .about-close { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; font-size: 20px; }

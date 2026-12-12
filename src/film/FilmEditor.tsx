@@ -265,6 +265,7 @@ export default function FilmEditor({ project }: { project?: Project }) {
         <a className="btn small" href="#/film">New</a>
         <button className="btn small" onClick={() => setOpening(true)}>Open</button>
         <button className="btn small" disabled={empty} onClick={saveFile} title="One file with everything, to edit again later or on another computer">Save file</button>
+          <button className="btn small" onClick={() => setAbout(true)}>About</button>
         </nav>
         <span className="name-fit" data-value={name}>
           <input className="project-name" size={1} aria-label="Project name" value={name} maxLength={80}
@@ -276,7 +277,6 @@ export default function FilmEditor({ project }: { project?: Project }) {
         <span className="spacer" />
         <span className="by">Developed by <a href="https://hyeyoungjo.com" target="_blank" rel="noopener noreferrer">Hye-Young</a></span>
         <Support />
-        <button className="btn small help" aria-label="About Printmaking" title="What is this?" onClick={() => setAbout(true)}>?</button>
       </header>
 
       <LayersPanel layers={layers} s={s} orientation={sheet.orientation} selectedId={selectedId}
