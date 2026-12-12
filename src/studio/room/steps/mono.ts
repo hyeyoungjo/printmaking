@@ -105,6 +105,8 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
   const baren = bambooBaren();
   baren.position.set(0.62, 0.0, -0.1);
   if (!press) G.add(baren);
+  game.grips.push({ obj: br.g, on: () => game.station === station && q.step === "ink" && !!tool.colour, at: [0, 0.055, 0.125], dir: [0, 0, 1] });
+  game.grips.push({ obj: baren, on: () => game.station === station && q.step === "rub", at: [0, 0.03, 0], dir: [1, 0, 0] });
 
   /* found things, laid out to choose from */
   const laid: Laid[] = [], choices: { item: Item; mesh: THREE.Mesh }[] = [];

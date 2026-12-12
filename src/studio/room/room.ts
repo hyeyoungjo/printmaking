@@ -203,7 +203,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   models.push(stand(scene, "boxplants", { w: 0.3 }, plexi.x - 0.1, TOP, plexi.z + 0.31, Math.PI, true), stand(scene, "boxtextures", { w: 0.3 }, plexi.x + 0.25, TOP, plexi.z + 0.31, Math.PI, true));
 
   /* light: the day from the right, lines of LED above, and red behind the curtain */
-  add(new THREE.HemisphereLight("#f1f5ff", "#d6cfc5", 0.22));
+  const skylight = add(new THREE.HemisphereLight("#f1f5ff", "#d6cfc5", 0.22));
   const sun = add(new THREE.DirectionalLight("#fff7ec", 2.9));
   sun.position.set(X1 + 6, 6.4, wz(0.2)); sun.target.position.set(wx(8.4), 0, wz(2.7));
   const above = add(new THREE.DirectionalLight("#fffdf8", 0.8)); // stands for all the lamps together: soft shadows straight down
@@ -277,12 +277,16 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   draw();
   /** Steel and glass should reflect this room, not a stock one: looked at once, when everything is in. */
   const reflect = () => {
-    const p = new THREE.PMREMGenerator(renderer);
+    const p = new THREE.PMREMGenerator(renderer), gl = renderer.getContext(), t0 = performance.now();
     mirrors.forEach((g) => { g.visible = false; });
     renderer.shadowMap.needsUpdate = true;
     scene.environment = p.fromScene(scene, 0, 0.1, 60, { size: 256, position: v(wx(6.6), 1.9, wz(3.6)) }).texture;
     mirrors.forEach((g) => { g.visible = true; });
     p.dispose();
+    // On a machine without a graphics card the next step alone takes over a minute. There the walls get a plain even light instead.
+    gl.finish();
+    const info = gl.getExtension("WEBGL_debug_renderer_info"), name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+    if (/swiftshader|llvmpipe|software|basic render/i.test(name) || performance.now() - t0 > 700) { skylight.intensity = 0.75; renderer.shadowMap.needsUpdate = true; return; }
     // Light that has bounced: measured on a grid through the room, twice over, so white walls lift each other and birch warms what is near it.
     const grid = new LightProbeGridWebGL(SIZE.w, H, SIZE.d, 11, 3, 8);
     grid.position.set(0, H / 2, 0);

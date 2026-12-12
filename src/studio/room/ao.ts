@@ -3,7 +3,7 @@
 import * as THREE from "three";
 
 export interface Block { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; a: number } // a: how solid, 0-1
-const REACH = 1.5, CELL = 0.055;
+const REACH = 1.5, CELL = 0.075;
 
 /** Rays over the hemisphere, denser toward the normal, as light arrives. */
 function rays(n: number) {

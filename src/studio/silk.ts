@@ -61,6 +61,7 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
     coater.position.set(0, restY, 0.03);
     lean.add(coater);
     const c = { held: false, down: false, y: restY, last: 0, time: 0, seed: 1, speed: 0 };
+    game.grips.push({ obj: coater, on: () => c.held, at: [0.1, 0.02, 0.04], dir: [1, 0, 0] });
     const plane = new THREE.Plane(), hit = v3(0, 0, 0);
     const actions = () => game.setHud({ actions: game.station === stand && screen.stage === "coated" && q.where === "stand" ? [{ id: "dry", label: say("Carry the screen to the drawers to dry") }] : [] });
     const stand: Station = {
@@ -369,6 +370,7 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
     bead.visible = false;
     Z.add(bead);
     const p = { down: false, held: false, pressing: false, v: 0.5, lastV: 0.5, time: 0, ink: 0, inkV: 0.93, lowest: 0.93, flooded: false, moving: false, busy: false, speed: 0 };
+    game.grips.push({ obj: squeegee, on: () => p.held, at: [0.08, 0.1, 0], dir: [1, 0, 0] });
     const zOf = (v: number) => centerZ + (0.5 - v) * H;
     const showBead = () => {
       bead.visible = p.ink > 0.02;

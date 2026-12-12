@@ -1,11 +1,11 @@
 // Pictures of the new room from several places. Usage: OUT=<folder> [ONLY=a,b] npx tsx room-look.ts   (dev server on 5179)
 import { chromium } from 'playwright';
 const O = (process.env.OUT ?? '.') + '/', only = process.env.ONLY?.split(',');
-const b = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--use-angle=metal'] });
+const b = await chromium.launch({ channel: 'chrome', args: process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--use-angle=metal'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 760 } });
 p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log('LOG', m.text().slice(0, 500)));
-await p.goto('http://localhost:5179/?room#/studio');
-await p.waitForFunction('window.__studio && !document.querySelector(".st-later")', undefined, { timeout: 60000 });
+const t0 = Date.now(); await p.goto('http://localhost:5179/?room#/studio');
+await p.waitForFunction('window.__studio && !document.querySelector(".st-later")', undefined, { timeout: 180000 }); console.log('opened in ms', Date.now() - t0);
 // plan x, plan y, yaw (0 = toward the back wall, + = left), pitch
 const V: Record<string, [number, number, number, number]> = {
   enter: [1.05, 8.9, -0.45, -0.12], middle: [1.6, 6.9, -0.75, -0.2], back: [9.9, 7.2, 0.8, -0.18], sinks: [3.4, 1.9, -0.6, -0.35], inks: [1.6, 1.8, 0.1, -0.45], press: [5.3, 4.0, 0, -0.3], window: [8.6, 3.4, -1.3, -0.25],

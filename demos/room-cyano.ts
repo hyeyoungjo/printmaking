@@ -31,7 +31,7 @@ await p.locator('.st-actions button', { hasText: 'Take the paper' }).click(); aw
 /* the darkroom: mix and coat */
 await at(4.6, 9.6, Math.PI, -0.3); await wait(900); await shot('darkroom');
 await act('Lay the paper down'); await wait(1300); await shot('coat-start'); console.log(await hud());
-await act('Pour in A'); await wait(2700); await act('Pour in B'); await wait(2700); await shot('mixed'); await act('Pick up the brush'); await wait(300);
+await act('Pour in A'); await wait(2700); await act('Pour in B'); await wait(2700); await shot('mixed'); await act(process.env.FOAM ? 'foam brush' : 'Pick up the brush'); await wait(300); await shot('brush-up');
 const Y = 0.904, tx = -2.2, tz = -2.41;
 const dip = async () => { const q = await W('coat', tx + 0.4, Y, tz + 0.06); await ptr('move', q); await ptr('down', q); await ptr('up', q); await wait(800); };
 await dip();
@@ -41,7 +41,7 @@ await dip(); await drag('coat', line([tx + 0.085, Y, tz + 0.17], [tx + 0.09, Y, 
 await dip(); await drag('coat', line([tx - 0.12, Y, tz + 0.15], [tx + 0.12, Y, tz + 0.16])); await drag('coat', line([tx - 0.12, Y, tz + 0.02], [tx + 0.12, Y, tz]));
 await wait(600); await shot('coated'); console.log(await hud());
 await action('dry'); await wait(1300); await shot('carrying');
-await act('dark to dry'); await wait(1700); await shot('on-dark-rack'); await wait(7500); await shot('dried'); console.log(await hud());
+await at(5.35, 9.2, Math.PI / 2, -0.38); await wait(400); await act('dark to dry'); await wait(900); await shot('into-dark-rack'); await wait(900); await shot('on-dark-rack'); await wait(7500); await shot('dried'); console.log(await hud());
 /* film and paper together, under the UV lamp */
 await act('contact frame'); await wait(1300); await shot('frame');
 await act('Lay the film'); await wait(800); await act('Close the glass'); await wait(800); await shot('glass');

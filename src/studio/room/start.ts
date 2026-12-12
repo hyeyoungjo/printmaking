@@ -4,6 +4,7 @@ import { loadFilms } from "../film";
 import { Game } from "../game";
 import { setupRoomCyanotype } from "./steps/cyano";
 import { EYES, OWN_EYES, loadAvatar } from "./avatar";
+import { loadHand } from "./hands";
 import { ITEMS, wx, wz } from "./plan";
 import { buildRoom, type Room } from "./room";
 
@@ -22,7 +23,7 @@ export function startRoom(canvas: HTMLCanvasElement, projectId?: string) {
   room.use(game);
   const process = loadFilms(projectId).then((films) => setupRoomCyanotype(game, room, films));
   // No names floating over things: the room should say what it is by how it looks.
-  const ready = Promise.all([room.ready, process, loadAvatar().then((me) => {
+  const ready = Promise.all([room.ready, process, loadHand(game, game.grips), loadAvatar().then((me) => {
     if (!me) return;
     me.group.position.z = 0.17; // the eyes are in front of the neck
     game.body.add(me.group);

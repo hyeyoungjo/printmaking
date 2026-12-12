@@ -56,6 +56,8 @@ export class Game {
   yaw = 0.62; // looking toward the pegs and into the room
   pitch = -0.06;
   hots: Hot[] = [];
+  /** Handles that are in the hand now: where a hand would hold each tool. */
+  grips: { obj: THREE.Object3D; on: () => boolean; at: [number, number, number]; dir: [number, number, number]; turn?: number }[] = [];
   ticks: ((dt: number) => boolean | void)[] = []; // return true while something is still changing
   station: Station | null = null;
   private stations = new Map<THREE.Object3D, Station>();

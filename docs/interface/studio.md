@@ -101,3 +101,13 @@ the gesture, almost no text, sound. Add: a first-person room, and a print at the
   `demos/studio-walk.ts` and `demos/studio-silk.ts`, which still pass.
 - Not done in the new room: screen print, plexiglass monotype, gel plate monotype; first-person hands (the body is
   there, the hands that hold a brush are not); remembering anything after a reload; a real phone.
+- 2026-12-12 (later): **all four processes work in the new room**: cyanotype, screen print (`demos/room-silk.ts`),
+  monotype on plexiglass through the press and monotype on a gel plate rubbed with a baren (`room/steps/mono.ts`,
+  `demos/room-mono.ts`). The monotypes share the torn paper with the cyanotype, take ink from ten jars or six tubes,
+  and print whatever lies on the plate: leaves, lace, a magazine page. Coating can be done with the hake or the foam
+  brush. Your own right arm holds the tool at each station (`room/hands.ts`: the forearm and hand of the body model,
+  closed in a grip, reaching from the shoulder with a bent elbow; hidden when the tool is out of reach).
+  Measured: opens in about 5 s on an M4 and holds 60 fps; without a graphics card it opens in about 28 s (the bounced
+  light is skipped there) at about 20 fps.
+- Not done: remembering anything after a reload; damp paper for the press; cleaning up as a step; a second colour
+  on one screen print; sound checked by ear; a real phone. The Steps list in the top bar still names only two processes.

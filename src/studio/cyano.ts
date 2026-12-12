@@ -5,6 +5,7 @@ import { inkOnClear, type Films } from "./film";
 import type { Game, Station } from "./game";
 import type { Pocket, Rack } from "./main";
 import { Sheet } from "./sheet";
+import { foamBrush } from "./props/foamBrush";
 import { Field, NOISE, SHEET_GLSL, canFloat, wavePass } from "./sim";
 import { FONT, label } from "./textures";
 import { ROOM, TABLE_H, box, cyl, std } from "./world";
@@ -228,7 +229,22 @@ export function setupCyanotype(game: Game, films: Films, pocket: Pocket, rack: R
   brush.add(lean);
   brush.add(box(0.14, 0.1, 0.26, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }), 0, 0.02, -0.08, false)); // easier to touch
   const restAt = v3(tableAt.x + 0.4, TABLE_H + 0.012, tableAt.z - 0.16);
-  const rest = () => { brush.position.copy(restAt); brush.rotation.set(0, 1.2, 0); lean.rotation.x = 1.5; };
+  // Two ways to lay the sensitizer on: the hake leaves the marks of its hair, the foam brush a thin even film.
+  const tool = { kind: "hake" as "hake" | "foam" }, foamHome = restAt.clone().add(v3(0.0, 0, 0.1));
+  const hakeParts = [...lean.children], foam = foamBrush(), hakeStand = new THREE.Group(), foamStand = foamBrush().group;
+  foam.group.visible = false;
+  lean.add(foam.group);
+  { const copy = lean.clone(true); copy.rotation.x = 1.5; hakeStand.add(copy); hakeStand.add(box(0.14, 0.06, 0.26, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }), 0, 0.02, -0.08, false)); }
+  hakeStand.position.copy(restAt); hakeStand.rotation.set(0, 1.2, 0); hakeStand.visible = false;
+  foamStand.position.copy(foamHome).setY(TABLE_H + 0.008); foamStand.rotation.set(Math.PI / 2, 0, 1.2 + Math.PI / 2);
+  Z.add(hakeStand); Z.add(foamStand);
+  game.grips.push({ obj: lean, on: () => br.held, at: [0, 0.14, 0], dir: [0, 1, 0] });
+  const choose = (kind: "hake" | "foam") => {
+    tool.kind = kind;
+    for (const c of hakeParts) c.visible = kind === "hake";
+    foam.group.visible = kind === "foam"; hakeStand.visible = kind === "foam"; foamStand.visible = kind === "hake";
+  };
+  const rest = () => { brush.position.copy(tool.kind === "foam" ? foamHome : restAt); brush.rotation.set(0, 1.2, 0); lean.rotation.x = 1.5; };
   rest();
   Z.add(brush);
   const br = { held: false, down: false, load: 0, last: null as THREE.Vector3 | null, seed: 1, yaw: 0, target: restAt.clone(), wetFor: 0, acc: 0, speed: 0, dipping: false };
@@ -266,7 +282,7 @@ export function setupCyanotype(game: Game, films: Films, pocket: Pocket, rack: R
           const a = q.sheet.uvAt(Z.world(br.last)), b = q.sheet.uvAt(Z.world(at));
           if (a && b && br.load > 0.02) {
             const first = q.sheet.stage === "blank";
-            q.sheet.stroke(a, b, 0.07, br.load, br.seed);
+            if (tool.kind === "foam") q.sheet.stroke(a, b, 0.05, Math.sqrt(br.load) * 0.8, 0.5); else q.sheet.stroke(a, b, 0.07, br.load, br.seed);
             br.load = Math.max(0, br.load - d / 1.7);
             br.wetFor = 5;
             tint();
@@ -298,6 +314,7 @@ export function setupCyanotype(game: Game, films: Films, pocket: Pocket, rack: R
     },
   };
   Z.stand(game, board, coat, () => (q.where === "table" ? "Coat the paper" : q.where === "hand" && q.sheet.stage === "blank" ? "Lay the paper down to coat it" : null));
+  for (const [obj, kind, name] of [[hakeStand, "hake", "Pick up the hake brush"], [foamStand, "foam", "Pick up the foam brush"]] as const) game.add({ obj, label: () => (atCoat() && !br.held && q.where === "table" && obj.visible ? name : null), use: () => { rest(); choose(kind); rest(); br.held = true; lean.rotation.x = 0.62; sfx.set(); game.refreshHint(); } });
   game.add({ obj: brush, label: () => (atCoat() && !br.held && q.where === "table" ? "Pick up the brush" : null), use: () => { br.held = true; lean.rotation.x = 0.62; sfx.set(); game.refreshHint(); } });
   game.ticks.push((dt) => {
     let active = false;
