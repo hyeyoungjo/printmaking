@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-const PAGE = "https://ko-fi.com/heyyoungsoul";
+export const PAGE = "https://ko-fi.com/heyyoungsoul";
 
 /** Opens Ko-fi's form in a small window over the page. Nothing from Ko-fi loads before that. */
 export default function Support() {

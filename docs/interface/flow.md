@@ -15,7 +15,7 @@ One editor screen. Canvas = the sheet of paper. (Squoosh layout, Photopea layers
 Workbench = the film being made. Preview = what that film prints. Export saves the workbench exactly as it looks.
 The settings panel shows the settings of the selected layer, and nothing else. No fixed order of steps.
 The lines between panels drag to resize them (remembered; double-click resets). Film and Transform are one line each. The other tools fold, only when clicked, and show their value when closed. Cutout starts open, the rest closed, so nothing scrolls at first.
-- **Top bar**: project name, save state, **About**, **New**, **Open**, **Save project** (to edit again), **Export film** (to print). One project is one sheet of paper.
+- **Top bar**: project name, save state, **About**, **New**, **Open**, **Save project** (to edit again), **Export image** (to print). One project is one sheet of paper.
   Work saves itself in this browser. **Save project** makes one `.printmaking` file with the photos and every setting, to edit again anywhere.
 - **Left: Layers**: photos front to back, **Paper** always at the bottom. Show/hide, reorder, remove, add.
   Photos land in a grid by default (paper direction and columns chosen so they print largest);
@@ -40,3 +40,11 @@ The lines between panels drag to resize them (remembered; double-click resets). 
   Off by default: mirror, exposure test strip, registration marks.
 - Does: download, or send to the printer.
 - Borrows: Cyanotype Effect (print width, DPI, step wedge).
+
+## Adding
+- A photo goes straight onto the sheet. HEIC becomes JPG on the way in, so a project opens in every browser.
+- A video opens **Pick a frame**: scrub, step by one frame, **Use this frame**. Only that frame is kept.
+
+## Small screens
+- One bar (name, **Menu**, **Export image**), the workbench, and three tabs at the bottom.
+- **Layers** and **Edit** rise under the workbench, so changes show as they are made. **Preview** fills the middle. Tapping an open tab closes it.

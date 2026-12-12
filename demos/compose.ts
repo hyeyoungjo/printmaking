@@ -22,7 +22,11 @@ export const ui = (page: Page) => ({
   filmRow: page.locator('.panel.right .tool-row', { hasText: 'Film' }),
   negative: page.locator('.panel.right').getByRole('radio', { name: 'Negative' }),
   screen: page.getByRole('radio', { name: 'Screen print' }),
-  halftone: page.getByRole('button', { name: 'Use halftone' }),
+  halftone: page.locator('.section-head', { hasText: 'Halftone' }),
+  cutout: page.locator('.section-head', { hasText: 'Cutout' }),
+  lines: page.getByRole('radio', { name: 'Lines' }),
+  dots: page.getByRole('radio', { name: 'Dots' }),
+  dotSize: page.locator('.slider', { hasText: 'per inch' }).locator('input'),
   positive: page.locator('.panel.right').getByRole('radio', { name: 'Positive' }),
   red: page.getByRole('button', { name: 'Red ink' }),
   printHead: page.locator('.print-head'),
@@ -30,7 +34,7 @@ export const ui = (page: Page) => ({
   filmView: page.locator('.preview-view').first(),
   tools: page.locator('.panel.right .section').first(),
   layer: (name: string) => page.locator('.layer-list li', { hasText: name }),
-  exportButton: page.getByRole('button', { name: 'Export film' }),
+  exportButton: page.getByRole('button', { name: 'Export image' }),
 });
 
 /** One stroke on the tile, in tile units (0..100). */

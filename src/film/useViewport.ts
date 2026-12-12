@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 export type Zoom = "fit" | number; // number = multiple of actual size
 const CSS_PER_PT = 96 / 72; // sheet coordinates are in points
@@ -13,13 +13,21 @@ export function useZoom() {
 }
 export type ZoomState = ReturnType<typeof useZoom>;
 
+/** Lets several views "fit" at one common scale, the smallest any of them needs. */
+export function useSharedFit() {
+  const [fits, setFits] = useState<Record<string, number>>({});
+  const report = useCallback((id: string, scale: number) => setFits((f) => (f[id] === scale ? f : { ...f, [id]: scale })), []);
+  return { scale: Math.min(...Object.values(fits)), report };
+}
+export interface SharedFit { id: string; scale: number; report: (id: string, scale: number) => void }
+
 const clamp = (z: number, fit: number): Zoom => (z <= fit * 1.02 ? "fit" : Math.min(MAX_ZOOM, z));
 
 /**
  * A scrolling view of the sheet. The canvas is only as big as the view, however far it is zoomed in.
  * Pinch, or ⌘/Ctrl + wheel, zooms around the pointer; two fingers or the scrollbars move around.
  */
-export function useViewport(wrap: RefObject<HTMLDivElement | null>, sheetW: number, sheetH: number, pad: number, z: ZoomState) {
+export function useViewport(wrap: RefObject<HTMLDivElement | null>, sheetW: number, sheetH: number, pad: number, z: ZoomState, shared?: SharedFit) {
   const [size, setSize] = useState({ w: 400, h: 600 });
   const [scroll, setScroll] = useState({ x: 0, y: 0 });
 
@@ -29,7 +37,10 @@ export function useViewport(wrap: RefObject<HTMLDivElement | null>, sheetW: numb
     return () => ro.disconnect();
   }, [wrap]);
 
-  const fitScale = Math.max(0.1, Math.min((size.w - pad * 2) / sheetW, (size.h - pad * 2) / sheetH));
+  const ownFit = Math.max(0.1, Math.min((size.w - pad * 2) / sheetW, (size.h - pad * 2) / sheetH));
+  const report = shared?.report, reportId = shared?.id;
+  useLayoutEffect(() => { if (report && reportId) report(reportId, ownFit); }, [report, reportId, ownFit]);
+  const fitScale = shared ? Math.min(ownFit, shared.scale) : ownFit;
   const scale = z.zoom === "fit" ? fitScale : z.zoom * CSS_PER_PT;
   const fullW = z.zoom === "fit" ? size.w : Math.max(size.w, sheetW * scale + pad * 2);
   const fullH = z.zoom === "fit" ? size.h : Math.max(size.h, sheetH * scale + pad * 2);
@@ -74,10 +85,26 @@ export function useViewport(wrap: RefObject<HTMLDivElement | null>, sheetW: numb
       last = s;
       zoomAt(e as MouseEvent, (now) => now * k);
     };
+    // Other touch browsers report plain touches.
+    const native = "GestureEvent" in window;
+    const spread = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    let apart = 0;
+    const touch = (e: TouchEvent) => {
+      if (native || e.touches.length !== 2) { apart = 0; return; }
+      e.preventDefault();
+      const now = spread(e.touches), k = apart ? now / apart : 1;
+      apart = now;
+      const mid = new MouseEvent("move", { clientX: (e.touches[0].clientX + e.touches[1].clientX) / 2, clientY: (e.touches[0].clientY + e.touches[1].clientY) / 2 });
+      if (k !== 1) zoomAt(mid, (z) => z * k);
+    };
+    el.addEventListener("touchstart", touch, { passive: false });
+    el.addEventListener("touchmove", touch, { passive: false });
     el.addEventListener("wheel", wheel, { passive: false });
     el.addEventListener("gesturestart", gestureStart);
     el.addEventListener("gesturechange", gesture);
     return () => {
+      el.removeEventListener("touchstart", touch);
+      el.removeEventListener("touchmove", touch);
       el.removeEventListener("wheel", wheel);
       el.removeEventListener("gesturestart", gestureStart);
       el.removeEventListener("gesturechange", gesture);

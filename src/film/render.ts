@@ -122,22 +122,23 @@ function isGray(c: HTMLCanvasElement) {
   return true;
 }
 
-/** Lossless 8-bit gray. Each row stores its difference from the one above, which packs much smaller. */
-async function grayStream(c: HTMLCanvasElement) {
-  const ctx = c.getContext("2d")!, w = c.width;
+/** Lossless pixels, like a PNG: JPEG would blur the edges of dots and lines. `n` is 1 for gray, 3 for color.
+ *  Each row stores its difference from the one above, which packs much smaller. */
+async function pixelStream(c: HTMLCanvasElement, n: 1 | 3) {
+  const ctx = c.getContext("2d")!, w = c.width * n;
   const zip = new CompressionStream("deflate");
   const out = new Response(zip.readable).blob();
   const writer = zip.writable.getWriter();
   let above = new Uint8Array(w);
   for (let y = 0; y < c.height; y += ROWS) {
     const rows = Math.min(ROWS, c.height - y);
-    const { data } = ctx.getImageData(0, y, w, rows);
+    const { data } = ctx.getImageData(0, y, c.width, rows);
     const buf = new Uint8Array((w + 1) * rows);
     for (let r = 0; r < rows; r++) {
       const line = new Uint8Array(w);
       buf[r * (w + 1)] = 2; // PNG "up" filter
       for (let x = 0; x < w; x++) {
-        line[x] = data[(r * w + x) * 4];
+        line[x] = data[(r * c.width + Math.floor(x / n)) * 4 + (x % n)];
         buf[r * (w + 1) + 1 + x] = line[x] - above[x];
       }
       above = line;
@@ -149,11 +150,9 @@ async function grayStream(c: HTMLCanvasElement) {
 }
 
 export async function toPdf(c: HTMLCanvasElement, widthPt: number, heightPt: number) {
-  const gray = isGray(c);
-  const image = gray ? await grayStream(c) : await toBlob(c, "image/jpeg", 0.95);
-  const coding = gray
-    ? `/ColorSpace /DeviceGray /Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 1 /BitsPerComponent 8 /Columns ${c.width} >>`
-    : "/ColorSpace /DeviceRGB /Filter /DCTDecode";
+  const n = isGray(c) ? 1 : 3;
+  const image = await pixelStream(c, n);
+  const coding = `/ColorSpace /Device${n === 1 ? "Gray" : "RGB"} /Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors ${n} /BitsPerComponent 8 /Columns ${c.width} >>`;
   const size = `${+widthPt.toFixed(2)} ${+heightPt.toFixed(2)}`;
   const draw = `q ${size.replace(" ", " 0 0 ")} 0 0 cm /Im Do Q`;
 

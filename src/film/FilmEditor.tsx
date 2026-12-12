@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Brayer from "../Brayer";
 import About, { openExample } from "../About";
-import Support from "../Support";
+import Support, { PAGE as KOFI } from "../Support";
 import { DrawPanel, PatternPanel } from "../art/ArtPanels";
 import { artBlob, refill, sameArt, type Art } from "../art/art";
 import type { Pen, PenStroke } from "../art/drawing";
@@ -13,7 +13,7 @@ import { WHOLE, changePaper, fit, fromSeenBox, gridSheet, paperPt, quarterTurn, 
 import { download } from "./render";
 import { findSubject } from "../cutout/cutout";
 import { useProcessed } from "./useProcessed";
-import { useZoom } from "./useViewport";
+import { useSharedFit, useZoom } from "./useViewport";
 import {
   DEFAULT_LOOK, INKS, PRUSSIAN,
   type Brush, type LayerLook, type Orientation, type Paper, type PhotoLayer, type Process, type Settings, type PrintLook, type Sheet, type Stroke, type Warning,
@@ -22,6 +22,8 @@ import { layerCanvases, loadImage, trimmed } from "./processing";
 import { EMPTY_TILE } from "../art/patterns";
 import { OpenDialog } from "../projects/Recent";
 import { toFile, urlFor, type Project } from "../projects/store";
+import { ACCEPT, heicToJpg, isHeic, isVideo } from "../add/heic";
+import FramePicker from "../add/FramePicker";
 import { useAutosave } from "../projects/useAutosave";
 
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -34,6 +36,9 @@ const INITIAL: Settings = {
 };
 
 const SAVE_TEXT = { new: "", saving: "Saving", saved: "Saved in this browser", failed: "Couldn't save here. Use Save project." };
+
+type Tab = "layers" | "edit" | "preview";
+const TABS: [Tab, string][] = [["layers", "Layers"], ["edit", "Edit"], ["preview", "Preview"]];
 
 export default function FilmEditor({ project }: { project?: Project }) {
   const [id] = useState(() => project?.id ?? crypto.randomUUID());
@@ -53,6 +58,10 @@ export default function FilmEditor({ project }: { project?: Project }) {
   const [brushState, setBrush] = useState<Brush | null>(null);
   const benchZoom = useZoom();
   const previewZoom = useZoom();
+  const { scale: fitScale, report: reportFit } = useSharedFit();
+  // Small screens only: which panel is open over the workbench, and the file menu.
+  const [tab, setTab] = useState<Tab | null>(null);
+  const [menu, setMenu] = useState(false);
 
   const [sheetW, sheetH] = paperPt(s.paper, sheet.orientation);
   const layers = sheet.layers;
@@ -97,9 +106,22 @@ export default function FilmEditor({ project }: { project?: Project }) {
     return id;
   };
 
-  const addFiles = (files: FileList) => {
-    [...files].filter((f) => f.type.startsWith("image/")).forEach((f) =>
-      addPhoto(f.name.replace(/\.[^.]+$/, ""), urlFor(f), null));
+  const [videos, setVideos] = useState<File[]>([]); // waiting for a frame to be picked, one at a time
+  const baseName = (f: File) => f.name.replace(/\.[^.]+$/, "");
+  const addFiles = async (files: FileList) => {
+    const clips = [...files].filter(isVideo);
+    if (clips.length) setVideos((v) => [...v, ...clips]);
+    const photos = [...files].filter((f) => f.type.startsWith("image/") || isHeic(f)); // before any wait: the input is emptied after this
+    for (const f of photos) {
+      const heic = isHeic(f);
+      if (heic) setToast(`Converting ${f.name} to JPG`);
+      try {
+        await addPhoto(baseName(f), urlFor(heic ? await heicToJpg(f) : f), null);
+        if (heic) setToast(null);
+      } catch {
+        setToast(`Couldn't open ${f.name}. Try it as a JPG or PNG.`);
+      }
+    }
   };
 
   /* patterns and drawings */
@@ -258,15 +280,21 @@ export default function FilmEditor({ project }: { project?: Project }) {
   );
 
   return (
-    <div className="editor">
+    <div className="editor" data-tab={tab ?? ""}>
       <header className="topbar">
-        <span className="brand"><Brayer size={28} /> Printmaking</span>
+        <span className="brand"><Brayer size={28} /> <span>Printmaking</span></span>
         <nav className="file-menu" aria-label="Project">
-          <button className="btn small" onClick={() => setAbout(true)}>About</button>
-        <a className="btn small" href="#/film">New</a>
-        <button className="btn small" onClick={() => setOpening(true)}>Open</button>
-        <button className="btn small" disabled={empty} onClick={saveFile} title="A file to open and edit again, here or on another computer">Save project</button>
-          <button className="btn small primary" disabled={empty} onClick={() => setExporting(true)} title="A PDF or PNG to print on transparency film">Export film</button>
+          <button className="btn small menu-button" aria-expanded={menu} onClick={() => setMenu(!menu)}>Menu</button>
+          {menu && <div className="menu-away" onClick={() => setMenu(false)} />}
+          <span className={`menu-items ${menu ? "open" : ""}`} onClick={() => setMenu(false)}>
+            <button className="btn small" onClick={() => setAbout(true)}>About</button>
+            <a className="btn small" href="#/film">New</a>
+            <button className="btn small" onClick={() => setOpening(true)}>Open</button>
+            <button className="btn small" disabled={empty} onClick={saveFile} title="A file to open and edit again, here or on another computer">Save project</button>
+            <a className="btn small in-menu" href={KOFI} target="_blank" rel="noopener noreferrer">Buy me a coffee</a>
+            <a className="btn small in-menu" href="https://hyeyoungjo.com" target="_blank" rel="noopener noreferrer">Developed by Hye-Young</a>
+          </span>
+          <button className="btn small primary" disabled={empty} onClick={() => setExporting(true)} title="A PDF or PNG to print on transparency film">Export image</button>
         </nav>
         <span className="name-fit" data-value={name}>
           <input className="project-name" size={1} aria-label="Project name" value={name} maxLength={80}
@@ -283,7 +311,7 @@ export default function FilmEditor({ project }: { project?: Project }) {
       <LayersPanel layers={layers} s={s} orientation={sheet.orientation} selectedId={selectedId}
         onSelect={setSelectedId}
         onToggle={(id) => updateSheet((sh) => regrid({ ...sh, layers: sh.layers.map((l) => (l.id === id ? { ...l, visible: !l.visible } : l)) }))}
-        onMove={move} onRemove={remove} onAddFiles={addFiles} onAddPattern={addPattern} onAddDrawing={addDrawing} canGrid={!sheet.auto} onGrid={() => updateSheet((sh) => gridSheet(sh, s.paper))} />
+        onMove={move} onRemove={remove} onAddFiles={(f) => { addFiles(f); setTab("edit"); }} onAddPattern={() => { addPattern(); setTab("edit"); }} onAddDrawing={() => { addDrawing(); setTab("edit"); }} canGrid={!sheet.auto} onGrid={() => updateSheet((sh) => gridSheet(sh, s.paper))} />
 
       <main className="table" aria-label="Workbench">
         <div className="pane-head">
@@ -302,10 +330,10 @@ export default function FilmEditor({ project }: { project?: Project }) {
           }} zoom={benchZoom}>
           {empty ? (
             <div className="empty">
-              <p className="empty-title">Drop photos onto the sheet</p>
-              <p className="hint">JPG or PNG. Nothing is uploaded.</p>
+              <p className="empty-title">Add a photo to start</p>
+              <p className="hint">A JPG, PNG, HEIC, or a frame from a video. Nothing is uploaded.</p>
               <label className="btn primary">Choose photos
-                <input type="file" accept="image/*" multiple hidden onChange={(e) => e.target.files && addFiles(e.target.files)} />
+                <input type="file" accept={ACCEPT} multiple hidden onChange={(e) => e.target.files && addFiles(e.target.files)} />
               </label>
               <button className="sample" onClick={() => openExample().catch(() => setToast("Couldn't open the example. Check your connection."))}>
                 <img src={EXAMPLE} alt="" /> Or open this example
@@ -322,7 +350,7 @@ export default function FilmEditor({ project }: { project?: Project }) {
           <ZoomControl z={previewZoom} label="Preview zoom" />
         </div>
         <div className="stage-head"><h3>Film</h3></div>
-        <Preview layers={layers} processed={processed} background={background} sheetW={sheetW} sheetH={sheetH} zoom={previewZoom} />
+        <Preview layers={layers} processed={processed} background={background} sheetW={sheetW} sheetH={sheetH} zoom={previewZoom} fit={{ id: "film", scale: fitScale, report: reportFit }} />
         <div className="stage-head print-head">
           <h3>Print</h3>
           <Segmented label="Print as" value={s.process} onChange={setProcess}
@@ -343,7 +371,7 @@ export default function FilmEditor({ project }: { project?: Project }) {
               onClick={() => set({ ignored: [...(s.ignored ?? []), warning] })}>Ignore</button>
           </div>
         )}
-        <Preview layers={layers} processed={processed} print={print} sheetW={sheetW} sheetH={sheetH} zoom={previewZoom} squeegee={!cyan && !empty}
+        <Preview layers={layers} processed={processed} print={print} sheetW={sheetW} sheetH={sheetH} zoom={previewZoom} fit={{ id: "print", scale: fitScale, report: reportFit }} squeegee={!cyan && !empty}
           // An empty sheet shows bare paper rather than a solid block of blue.
           background={empty ? (s.process === "cyanotype" ? "#000" : "#fff") : background} />
       </section>
@@ -371,9 +399,22 @@ export default function FilmEditor({ project }: { project?: Project }) {
 
       <PanelEdges />
 
+      <nav className="tabs" aria-label="Panels">
+        {TABS.map(([id, label]) => (
+          <button key={id} className={tab === id ? "on" : ""} aria-pressed={tab === id} onClick={() => setTab(tab === id ? null : id)}>{label}</button>
+        ))}
+      </nav>
+
       {exporting && (
         <ExportDialog s={s} set={set} name={name.trim() || "Untitled"} job={job} onClose={() => setExporting(false)}
           onDone={(msg) => { setExporting(false); setToast(msg); }} />
+      )}
+      {videos[0] && (
+        <FramePicker key={`${videos[0].name}${videos.length}`} file={videos[0]} onClose={() => setVideos((v) => v.slice(1))}
+          onPick={(frame) => {
+            addPhoto(baseName(videos[0]), urlFor(frame), null);
+            setVideos((v) => v.slice(1));
+          }} />
       )}
       {about && <About onClose={closeAbout} />}
       {opening && <OpenDialog currentId={id} onClose={() => setOpening(false)} onError={setToast} />}

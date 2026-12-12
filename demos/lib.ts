@@ -37,8 +37,10 @@ const overlay = (BAND: number, TOP: number) => `
     .editor { height: calc(100vh - ${BAND + TOP}px) !important; margin-top: ${TOP}px; }
     body { overflow: hidden; }
     #demo-scene { position: fixed; inset: 0; z-index: 2147483640; display: none; overflow: hidden; background: #cfcabf; }
-    #demo-scene img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .7s; }
+    #demo-scene img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .35s; }
     #demo-scene img.on { opacity: 1; }
+    #demo-tag { position: absolute; left: 50%; bottom: 34px; translate: -50% 0; z-index: 2; display: none; padding: 10px 26px 9px; background: #ecdba8; color: #1f2326; font: 700 27px/1.25 "Shantell Sans Variable", sans-serif; rotate: -.8deg; box-shadow: 0 2px 7px rgba(0,0,0,.4); white-space: nowrap; }
+    #demo-tag small { font: 500 22px "Shantell Sans Variable", sans-serif; margin-left: 10px; }
     #demo-title { position: absolute; inset: 0; display: none; place-content: center; justify-items: center; gap: 26px; background: #fff; color: #1f2326; text-align: center; }
     #demo-title p { margin: 0; font: 500 34px/1.3 "Shantell Sans Variable", sans-serif; }
     #demo-title small { font: 500 24px/1.4 "Shantell Sans Variable", sans-serif; color: #5d6562; }
@@ -61,13 +63,13 @@ const overlay = (BAND: number, TOP: number) => `
     #demo-card li b { display: block; font: 600 19px "Shantell Sans Variable", system-ui, sans-serif; color: #71717a; margin-bottom: 14px; }
     #demo-card li span { display: block; font: 600 34px/1.12 "Shantell Sans Variable", system-ui, sans-serif; letter-spacing: -0.02em; margin-bottom: 12px; }
     #demo-card li small { display: block; font: 400 21px/1.4 "Shantell Sans Variable", system-ui, sans-serif; color: #52525b; }
-    #demo-ring { position: fixed; z-index: 2147483642; pointer-events: none; border: 3px solid #123e6b; border-radius: 10px;
-      box-shadow: 0 0 0 5px rgba(18,62,107,.16); display: none; transition: all .25s ease; }
-    #demo-tip { position: fixed; z-index: 2147483646; pointer-events: none; display: none; background: #123e6b; color: #fff;
-      font: 600 17px/1.2 "Shantell Sans Variable", system-ui, sans-serif; padding: 8px 12px; border-radius: 8px; white-space: nowrap; box-shadow: 0 6px 18px rgba(18,62,107,.35); }
+    /* A spotlight: the part being talked about stays as it is, everything else goes 30% darker */
+    #demo-ring { position: fixed; z-index: 2147483642; pointer-events: none; border-radius: 8px; box-shadow: 0 0 0 4000px rgba(0,0,0,.3); display: none; }
+    #demo-tip { position: fixed; z-index: 2147483646; pointer-events: none; display: none; background: #fff; color: #1f2326; border: 2px solid #1f2326;
+      font: 600 17px/1.2 "Shantell Sans Variable", system-ui, sans-serif; padding: 8px 12px; border-radius: 8px; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
     #demo-tip::after { content: ''; position: absolute; left: var(--ax, 24px); border: 9px solid transparent; }
-    #demo-tip.above::after { top: 100%; border-top-color: #123e6b; }
-    #demo-tip.below::after { bottom: 100%; border-bottom-color: #123e6b; }
+    #demo-tip.above::after { top: 100%; border-top-color: #1f2326; }
+    #demo-tip.below::after { bottom: 100%; border-bottom-color: #1f2326; }
     #demo-key { position: fixed; z-index: 2147483646; right: 20px; bottom: 15px; background: #fff; color: #18181b; border: 1px solid #d9d9dd;
       font: 600 14px system-ui; padding: 6px 10px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,.12); pointer-events: none; opacity: 0; transition: opacity .2s; }
   \`;
@@ -80,10 +82,11 @@ const overlay = (BAND: number, TOP: number) => `
     const st = document.createElement('div'); st.id = 'demo-step'; document.body.appendChild(st);
     const card = document.createElement('div'); card.id = 'demo-card'; document.body.appendChild(card);
     window.__demoStep = (n, t) => { st.innerHTML = ''; if (!t) { st.style.display = 'none'; return; } st.style.display = 'flex'; st.textContent = t; };
-    const scene = document.createElement('div'); scene.id = 'demo-scene'; scene.innerHTML = '<div id="demo-title"></div>'; document.body.appendChild(scene);
+    const scene = document.createElement('div'); scene.id = 'demo-scene'; scene.innerHTML = '<div id="demo-title"></div><div id="demo-tag"></div>'; document.body.appendChild(scene);
+    window.__demoTag = (name, what) => { const g = scene.querySelector('#demo-tag'); g.style.display = name ? 'block' : 'none'; g.textContent = name || ''; if (what) { const s = document.createElement('small'); s.textContent = what; g.appendChild(s); } };
     window.__demoScene = (src) => { c.style.opacity = src ? 0 : 1; if (!src) { scene.style.display = 'none'; return; } scene.style.display = 'block'; scene.querySelector('#demo-title').style.display = 'none';
       scene.querySelectorAll('img.on').forEach((i) => setTimeout(() => i.remove(), 800)); const i = new Image(); i.onload = () => requestAnimationFrame(() => i.classList.add('on')); i.src = src; scene.appendChild(i); };
-    window.__demoTitle = (line, small) => { c.style.opacity = 0; scene.style.display = 'block'; scene.querySelectorAll('img').forEach((i) => i.remove()); const t = scene.querySelector('#demo-title'); t.style.display = 'grid'; window.__demoStep(0, '');
+    window.__demoTitle = (line, small) => { window.__demoTag(''); c.style.opacity = 0; scene.style.display = 'block'; scene.querySelectorAll('img').forEach((i) => i.remove()); const t = scene.querySelector('#demo-title'); t.style.display = 'grid'; window.__demoStep(0, '');
       t.innerHTML = '<div class="about" style="zoom:2"><h1>' + (window.__demoBanner || 'Printmaking') + '</h1></div><p></p><small></small>'; t.querySelector('p').textContent = line; t.querySelector('small').textContent = small || ''; };
     window.__demoCard = (title, items, sub, notes) => {
       if (!title) { card.style.display = 'none'; return; }
@@ -131,7 +134,7 @@ interface Line { wav: string; dur: number; words: { w: string; t: number }[] }
 
 export interface Demo {
   /** Wait until this word of the line being spoken. */
-  on(word: string): Promise<void>;
+  on(word: string, leadMs?: number): Promise<void>;
   /** Ring a control, bring the cursor to it, and click exactly on a spoken word. */
   press(target: Locator, word: string, label?: string, place?: 'above' | 'below'): Promise<void>;
   page: Page;
@@ -154,7 +157,7 @@ export interface Demo {
   /** Feature name at the top, no step number. */
   title(text: string): Promise<void>;
   /** Full-screen picture; null goes back to the app. */
-  scene(src: string | null, label?: string): Promise<void>;
+  scene(src: string | null, label?: string, tag?: [string, string?]): Promise<void>;
   /** Full-screen card with the app's banner. */
   card(line: string, small?: string): Promise<void>;
   /** Full-screen workflow card listing the steps; each step appears as its line is spoken. */
@@ -289,11 +292,11 @@ export async function record(name: string, script: (d: Demo) => Promise<void>,
       await page.evaluate(`window.__demoCaption && window.__demoCaption(${JSON.stringify(text)})`);
       await hold(holdMs);
     },
-    async on(word) {
+    async on(word, leadMs = 0) {
       if (storyboard || !said) return;
       const hit = said.line.words.find((x) => x.w === word.toLowerCase());
       if (!hit) throw new Error(`"${word}" is not in the line: ${said.line.words.map((x) => x.w).join(' ')}`);
-      const wait = said.at + hit.t * 1000 - Date.now();
+      const wait = said.at + hit.t * 1000 - leadMs - Date.now();
       if (wait < -250) console.warn(`  late for "${word}" by ${-wait | 0} ms`);
       if (wait > 0) await hold(wait);
     },
@@ -303,8 +306,9 @@ export async function record(name: string, script: (d: Demo) => Promise<void>,
       await glide(c.x, c.y);
       await d.on(word);
       await page.mouse.click(c.x, c.y);
-      await hold(420);
-      await d.point(null);
+      await hold(160);
+      await d.point(null); // gone before whatever the click opens can slide under it
+      await hold(260);
     },
     async moveTo(t) { const c = await center(t); await glide(c.x, c.y); },
     async click(t, holdMs = 500) {
@@ -361,7 +365,8 @@ export async function record(name: string, script: (d: Demo) => Promise<void>,
       await d.point(null); currentStep = text; currentLine = '';
       await page.evaluate(`window.__demoStep(1, ${JSON.stringify(text)})`);
     },
-    async scene(src, label) {
+    async scene(src, label, tag) {
+      await page.evaluate(`window.__demoTag(${JSON.stringify(tag?.[0] ?? '')}, ${JSON.stringify(tag?.[1] ?? '')})`);
       await page.evaluate(`window.__demoScene(${JSON.stringify(src)})`);
       if (src && storyboard) { currentStep = label ?? ''; await hold(1000); await frame(''); }
     },
@@ -491,7 +496,7 @@ function mixNarration(name: string, cuts: [number, number][], at: { t: number; w
     + '')?.[1] ?? NaN);
   const gain = Number.isFinite(peak) ? -1.5 - peak : 0;
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', mp4, '-i', wav, '-filter_complex', `[1:a]volume=${gain.toFixed(2)}dB[aout]`,
-    '-map', '0:v', '-map', '[aout]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', tmp]);
+    '-map', '0:v', '-map', '[aout]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', tmp]);
   rmSync(wav);
   renameSync(tmp, mp4);
 }

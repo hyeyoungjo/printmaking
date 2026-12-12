@@ -17,7 +17,7 @@ export interface ToneLook {
 
 export interface LayerLook {
   tones: ToneLook;
-  saturation: number; // 0..1, workbench only: film and print have one ink
+  saturation: number; // 0..1, on the workbench and the film; a print has one ink
   mix: Mix;
   levels: { black: number; mid: number; white: number }; // mid = 0..1 position between black and white
   localContrast: number; // 0..1

@@ -6,11 +6,11 @@ import FilmImage from "./FilmImage";
 import { PT_PER_IN, type PhotoLayer, type PrintLook } from "./types";
 import Squeegee from "./Squeegee";
 import { useSqueegee } from "./useSqueegee";
-import { useSettled, useViewport, type ZoomState } from "./useViewport";
+import { useSettled, useViewport, type SharedFit, type ZoomState } from "./useViewport";
 import { filmFilter, halftoneVisible, makePrintFilter, type Processed } from "./processing";
 
 /** Read-only picture of the workbench as film (no `print`), or as the print that film makes. */
-export default function Preview({ layers, processed, print, background, sheetW, sheetH, zoom, squeegee = false }: {
+export default function Preview({ layers, processed, print, background, sheetW, sheetH, zoom, fit, squeegee = false }: {
   layers: PhotoLayer[];
   processed: Record<string, Processed>;
   print?: PrintLook;
@@ -18,13 +18,14 @@ export default function Preview({ layers, processed, print, background, sheetW, 
   sheetW: number;
   sheetH: number;
   zoom: ZoomState;
+  fit: SharedFit; // film and print touch when exposed, so both are shown at one size
   squeegee?: boolean; // pull the ink across, for screen print
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const group = useRef<Konva.Group>(null);
-  // A cyanotype is coated by hand on paper a little larger than the film, so its brushed edge can show.
-  const cyan = print?.process === "cyanotype", m = cyan ? PAPER_MARGIN : 0, paperW = sheetW + m * 2, paperH = sheetH + m * 2;
-  const view = useViewport(wrap, paperW, paperH, cyan ? 14 : 22, zoom);
+  // The paper is a little larger than the film. On a cyanotype the brushed edge of the coating shows there.
+  const cyan = print?.process === "cyanotype", m = print ? PAPER_MARGIN : 0, paperW = sheetW + m * 2, paperH = sheetH + m * 2;
+  const view = useViewport(wrap, paperW, paperH, cyan ? 14 : 22, zoom, fit);
   const { scale } = view, x = view.x + m * scale, y = view.y + m * scale;
   const squeegeeState = useSqueegee(squeegee && print ? print.inkColor : null);
   const { pulled, wet } = squeegeeState;
@@ -71,8 +72,8 @@ export default function Preview({ layers, processed, print, background, sheetW, 
             {print && <Rect x={x - m * scale} y={y - m * scale} width={paperW * scale} height={paperH * scale} fill={print.paperColor} />}
             <Group x={x} y={y} scaleX={scale} scaleY={scale} clip={{ x: -m, y: -m, width: paperW, height: paperH * pulled }}>
             <Group ref={group}>
-              {/* No film over the margin: the sun turns it blue, unless there is nothing to print yet */}
-              {cyan && <Rect x={-m} y={-m} width={paperW} height={paperH} fill={layers.length ? "#fff" : "#000"} />}
+              {/* No film over the margin: the sun turns it blue, unless there is nothing to print yet. No ink goes there either. */}
+              {print && <Rect x={-m} y={-m} width={paperW} height={paperH} fill={cyan && !layers.length ? "#000" : "#fff"} />}
               <Group clip={{ x: 0, y: 0, width: sheetW, height: sheetH }}>
               <Rect width={sheetW} height={sheetH} fill={background} />
               {layers.filter((l) => l.visible && processed[l.id]).map((l) => (
@@ -84,7 +85,7 @@ export default function Preview({ layers, processed, print, background, sheetW, 
           </Layer>
         </Stage>
         {!print && <span className="film-sheet" style={{ left: x, top: y, width: sheetW * scale, height: sheetH * scale }} />}
-        {print?.process === "screen" && <span className="screen-frame" style={{ left: x - 17, top: y - 17, width: sheetW * scale + 34, height: sheetH * scale + 34 }} />}
+        {print?.process === "screen" && <span className="screen-frame" style={{ left: view.x - 17, top: view.y - 17, width: paperW * scale + 34, height: paperH * scale + 34 }} />}
         {cyan && <svg className="line" width={view.size.w} height={Math.max(0, view.y + 30)} aria-hidden="true">
           {/* The print hangs to dry: a line across the wall and two clips on the sheet's top edge */}
           <path d={`M0 ${view.y - 12}Q${view.size.w / 2} ${view.y - 2} ${view.size.w} ${view.y - 12}`} />
@@ -93,7 +94,7 @@ export default function Preview({ layers, processed, print, background, sheetW, 
             return <g key={f} transform={`translate(${cx} ${view.y - 11})`}><rect x="-5" width="10" height="28" rx="2" /><path d="M-5 11H5M0 0V28" /></g>;
           })}
         </svg>}
-        {print && squeegee && <Squeegee x={x} y={y} w={sheetW * scale} h={sheetH * scale} ink={print.inkColor} s={squeegeeState} />}
+        {print && squeegee && <Squeegee x={view.x} y={view.y} w={paperW * scale} h={paperH * scale} ink={print.inkColor} s={squeegeeState} />}
         </div>
         </div>
       </div>

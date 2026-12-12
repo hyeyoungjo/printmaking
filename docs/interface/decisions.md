@@ -14,6 +14,8 @@ Approved 2026-12-11. Reopen only with a reason that is not listed here.
 - Look: a print studio. Marker lettering (Shantell Sans), masking-tape labels, press-bed grid (one square = one inch),
   drying line for cyanotype, wooden screen and squeegee for screen print.
 - Everything runs in the browser, on any computer. No account, no upload.
+- **Film and print are shown at one scale.** They touch when exposed, so the picture is the same size on both and only the paper is larger.
+- **Film keeps what the photo tools did, color included.** Black and white is the Saturation tool's job, not a separate film setting.
 
 ## Rejected
 - A start page: people come to use the tool, so it opens right away. The introduction is behind **About**.

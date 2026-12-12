@@ -4,6 +4,7 @@ import { INKS, PAPER_IN, PAPER_NAME } from "./types";
 import Levels, { autoLevels } from "./Levels";
 import type { CutoutStep } from "../cutout/cutout";
 import { download, printPdf, renderSheet, toPdf, toPng, type SheetJob } from "./render";
+import { ACCEPT } from "../add/heic";
 import { useEscape } from "../useEscape";
 import type { ZoomState } from "./useViewport";
 
@@ -89,7 +90,7 @@ export function LayersPanel({ layers, s, orientation, selectedId, onSelect, onTo
         <button className="btn small" onClick={() => file.current?.click()}>+ Photo</button>
         <button className="btn small" onClick={onAddPattern}>+ Pattern</button>
         <button className="btn small" onClick={onAddDrawing}>+ Draw</button>
-        <input ref={file} type="file" accept="image/*" multiple hidden
+        <input ref={file} type="file" accept={ACCEPT} multiple hidden
           onChange={(e) => { if (e.target.files?.length) onAddFiles(e.target.files); e.target.value = ""; }} />
       </div>
       <ol className="layer-list">
@@ -409,7 +410,7 @@ export function ExportDialog({ s, set, name, job, onClose, onDone }: {
       <div className="dialog export" role="dialog" aria-modal="true" aria-labelledby="exp-title" onClick={(e) => e.stopPropagation()}>
         <div className="export-thumb">{thumb && <img src={thumb} alt="The sheet as it will be saved" />}</div>
         <div>
-          <h2 id="exp-title">Export film</h2>
+          <h2 id="exp-title">Export image</h2>
           <p className="hint">The workbench exactly as it looks, at full size, to print on transparency film.</p>
           <Field title="Format">
             <Segmented label="Format" value={format} onChange={setFormat} options={[["pdf", "PDF"], ["png", "PNG"]]} />

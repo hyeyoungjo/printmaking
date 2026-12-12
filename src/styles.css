@@ -137,10 +137,6 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .dialog h2 { font-size: 18px; }
 .toast { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); background: var(--graphite); color: #fff; padding: 10px 16px; border-radius: var(--radius); z-index: 20; }
 
-@media (max-width: 1006px) {
-  .editor { grid-template: "top" auto "table" 60vh "left" auto "right" auto "preview" 70vh / minmax(0, 1fr); height: auto; }
-  .topbar { flex-wrap: wrap; padding: 8px 12px; }
-}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 
@@ -384,7 +380,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 
 .page { max-width: 640px; margin: 0 auto; padding: 12vh 28px; }
 /* ---------- about ---------- */
-.dialog.about { position: relative; width: min(860px, 94vw); max-height: 96vh; overflow: auto; padding: 22px 34px 22px; }
+.dialog.about { position: relative; width: min(1060px, 96vw); max-height: 96vh; overflow: auto; padding: 22px 34px 22px; }
 .about-close { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; font-size: 20px; }
 .about h1 { position: relative; display: inline-block; padding: 8px 76px 10px 28px; font-size: 44px; font-weight: 800; line-height: 1.15; color: #fff; }
 .about h1 > span { position: relative; }
@@ -400,20 +396,87 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .about-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 .about-foot small { margin-left: auto; font-size: 13px; color: var(--muted); }
 
-.paths { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 8px 6px; margin: 0 -34px; padding: 14px 34px 12px; background: var(--bed); border-block: 2px solid var(--ink); }
-.paths > figure { grid-row: 1 / 3; }
+.paths { --film: min(190px, 21.5vh); display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 8px 6px; margin: 0 -34px; padding: 14px 34px 12px; background: var(--bed); border-block: 2px solid var(--ink); }
+.paths > .start { grid-row: 1 / 3; }
 .path { display: flex; align-items: center; gap: 6px; }
 .paths figure { margin: 0; }
-.paths img { display: block; height: min(190px, 24vh); width: auto; box-shadow: 0 3px 8px rgba(31, 35, 38, .35); }
-.paths > figure img { height: min(300px, 38vh); border: 8px solid #fdfcf8; }
+/* The film lies on the paper when it prints, so the picture keeps its size and the paper is larger */
+.paths img { display: block; height: var(--film); width: auto; margin-inline: auto; box-shadow: 0 3px 8px rgba(31, 35, 38, .35); }
+.paths .print-cyanotype img { height: calc(var(--film) * 976 / 792); }
+.paths .print-screen img { height: calc(var(--film) * 908 / 792); }
+.start .haru-and-me img { border: 6px solid #fdfcf8; }
 .paths .negative img, .paths .positive img { mix-blend-mode: multiply; outline: 1px solid rgba(31, 35, 38, .55); box-shadow: none; }
 .paths figcaption { margin-top: 4px; text-align: center; font-size: 13.5px; font-weight: 700; }
 .arrow { flex: none; width: 46px; margin: 0 8px 18px; fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.path:nth-of-type(1) > .arrow:first-child { rotate: -14deg; }
-.path:nth-of-type(2) > .arrow:first-child { rotate: 14deg; }
-@media (max-width: 700px) { .paths { grid-template-columns: auto; } .paths > figure { grid-row: auto; justify-self: center; } .paths img { height: 24vw; } }
+.path:nth-of-type(2) > .arrow:first-child { rotate: -14deg; }
+.path:nth-of-type(3) > .arrow:first-child { rotate: 14deg; }
 
 /* In a narrow preview the buttons drop below the warning instead of squeezing it */
 .film-tip { flex-wrap: wrap; justify-content: flex-start; }
 .film-tip span { flex: 1 1 150px; }
 .tile-frame:active span { visibility: hidden; }
+
+.paths figcaption small { display: block; max-width: 190px; margin: 0 auto; font-size: 11.5px; font-weight: 400; line-height: 1.25; text-wrap: balance; }
+@media (max-width: 700px) {
+  .dialog.about { padding: 18px 20px 0; max-height: 94dvh; }
+  .about h1 { font-size: 32px; padding: 8px 66px 10px 18px; }
+  .paths { --film: 32vw; grid-template-columns: auto; gap: 16px; margin-inline: -20px; padding-inline: 8px; }
+  .paths > .start { grid-row: auto; justify-self: center; }
+  .paths .arrow { width: 28px; margin-inline: 2px; }
+  .paths figcaption small { max-width: 34vw; }
+  .about-foot { position: sticky; bottom: 0; margin: 0 -20px; padding: 12px 20px; background: #fff; }
+  .about-foot small { margin: 0; }
+}
+
+/* ---------- small screens ----------
+   One bar, the workbench, and three tabs where the thumb is. Layers and Edit rise under the workbench,
+   so a change shows as it is made. Preview takes the whole middle. */
+.tabs, .menu-button, .menu-away, .in-menu { display: none; }
+.menu-items { display: contents; }
+@media (max-width: 1006px) {
+  .editor { height: 100dvh; grid-template: "top" 52px "table" minmax(0, 1fr) "panel" auto "tabs" auto / minmax(0, 1fr); overflow: hidden; }
+  .topbar { gap: 8px; padding: 0 12px; }
+  .topbar .save-state:not(.failed), .topbar .support, .topbar .spacer { display: none; }
+  .topbar .btn { min-height: 38px; }
+  .file-menu { position: relative; order: 3; margin-left: 0; flex: none; }
+  .name-fit { flex: 1 1 0; min-width: 0; max-width: none; margin: 0; display: grid; }
+  .menu-button { display: inline-flex; }
+  .menu-away { display: block; position: fixed; inset: 0; z-index: 14; }
+  .menu-items { display: none; }
+  .menu-items.open { display: grid; position: absolute; z-index: 15; top: calc(100% + 8px); right: 0; width: 230px; padding: 6px; background: #fff; border: 2px solid var(--ink); border-radius: var(--hand); box-shadow: 0 12px 34px rgba(31, 35, 38, .3); }
+  .menu-items .btn, .menu-items .in-menu { display: flex; justify-content: flex-start; align-items: center; min-height: 44px; border: 0; background: none; font-size: 16px; }
+
+  .panel.left, .panel.right { display: none; grid-area: panel; max-height: 44dvh; border: 0; border-top: 2px solid var(--ink); }
+  .editor[data-tab="layers"] .panel.left, .editor[data-tab="edit"] .panel.right { display: block; }
+  /* Kept laid out while hidden: the pictures in it need a size to be drawn at */
+  .preview { grid-area: 2 / 1 / 4 / 2; z-index: 3; visibility: hidden; }
+  .editor[data-tab="preview"] .preview { visibility: visible; }
+
+  .tabs { grid-area: tabs; display: grid; grid-template-columns: repeat(3, 1fr); background: #fff; border-top: 2px solid var(--ink); padding-bottom: env(safe-area-inset-bottom); z-index: 4; }
+  .tabs button { min-height: 52px; border: 0; background: none; font: inherit; font-size: 16px; font-weight: 700; color: var(--ink); cursor: pointer; }
+  .tabs button + button { border-left: 1px solid var(--steel-2); }
+  .tabs button.on { background: var(--ink); color: #fff; }
+
+  /* Fingers need more room than a pointer. Safari zooms the page into any field under 16px. */
+  .panel .btn, .layer-tools .icon, .seg button { min-height: 40px; }
+  .layer-tools .icon { min-width: 44px; }
+  .panel input[type="range"] { height: 32px; }
+  .editor select, .editor input:not([type="range"], [type="checkbox"], [type="color"]) { font-size: 16px; }
+  .ink-pots button, .ink-pots .mix { width: 34px; height: 34px; }
+  /* With a panel open the workbench gives its title row to the picture */
+  .editor:is([data-tab="layers"], [data-tab="edit"]) .table > .pane-head { display: none; }
+  .editor:is([data-tab="layers"], [data-tab="edit"]) .table { grid-template-rows: 1fr; padding-top: 12px; }
+  .toast { bottom: 84px; width: max-content; max-width: 90vw; }
+}
+@media (max-width: 480px) { .brand > span { display: none; } }
+@media (max-width: 640px) {
+  .dialog.export { max-height: 94dvh; overflow: auto; gap: 14px; padding: 18px 18px 0; }
+  .export-thumb { padding: 8px; }
+  .export-thumb img { max-height: 24dvh; width: auto; margin: 0 auto; }
+  .dialog.export .btn-row.end { position: sticky; bottom: 0; margin: 10px -18px 0; padding: 12px 18px; background: #fff; border-top: 1px solid var(--steel-2); }
+  .dialog.export .btn { min-height: 42px; }
+}
+.dialog.frames { width: min(640px, 94vw); }
+.frames video { display: block; width: 100%; max-height: 56vh; margin-top: 12px; object-fit: contain; background: #1f2326; border-radius: 6px; }
+.frames .step-on { margin-right: auto; }
+.frames .btn-row .btn { min-height: 38px; }
