@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import Konva from "konva";
 import { Group, Layer, Rect, Stage } from "react-konva";
+import { PAPER_MARGIN, makeCyanotypeFilter } from "./cyanotype";
 import FilmImage from "./FilmImage";
 import { PT_PER_IN, type PhotoLayer, type PrintLook } from "./types";
 import Squeegee from "./Squeegee";
@@ -21,27 +22,35 @@ export default function Preview({ layers, processed, print, background, sheetW, 
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const group = useRef<Konva.Group>(null);
-  const view = useViewport(wrap, sheetW, sheetH, 22, zoom);
-  const { scale, x, y } = view;
+  // A cyanotype is coated by hand on paper a little larger than the film, so its brushed edge can show.
+  const cyan = print?.process === "cyanotype", m = cyan ? PAPER_MARGIN : 0, paperW = sheetW + m * 2, paperH = sheetH + m * 2;
+  const view = useViewport(wrap, paperW, paperH, cyan ? 14 : 22, zoom);
+  const { scale } = view, x = view.x + m * scale, y = view.y + m * scale;
   const squeegeeState = useSqueegee(squeegee && print ? print.inkColor : null);
   const { pulled, wet } = squeegeeState;
 
   // Cap the cached bitmap so the per-pixel sheet pass stays fast when zoomed in.
-  const pixelRatio = Math.min(useSettled(scale) * Math.min(2, devicePixelRatio), 3000 / sheetW);
+  const pixelRatio = Math.min(useSettled(scale) * Math.min(2, devicePixelRatio), (cyan ? 1500 : 3000) / paperW);
   const dotsShown = layers.every((l) => halftoneVisible(l.look.tones, pixelRatio * PT_PER_IN));
-  const filter = useMemo(() => (print ? makePrintFilter({ ...print, inkColor: wet ?? print.inkColor }) : filmFilter), [print, wet]);
+  const filter = useMemo(() => (print && cyan && layers.length ? makeCyanotypeFilter(paperW, print.paperColor, false) : print ? makePrintFilter({ ...print, inkColor: wet ?? print.inkColor }) : filmFilter), [print, wet, cyan, paperW, !layers.length]);
+  const quick = useMemo(() => (print && cyan && layers.length ? makeCyanotypeFilter(paperW, print.paperColor, true) : null), [print, cyan, paperW, !layers.length]);
 
   // Run the composited sheet through the print or film filter again.
   useEffect(() => {
     const g = group.current!;
-    const id = requestAnimationFrame(() => {
+    const draw = (f: typeof filter) => {
       g.clearCache();
-      g.cache({ x: 0, y: 0, width: sheetW, height: sheetH, pixelRatio });
-      g.filters([filter as unknown as Konva.Filter]);
+      g.cache({ x: -m, y: -m, width: paperW, height: paperH, pixelRatio });
+      g.filters([f as unknown as Konva.Filter]);
       g.getLayer()?.batchDraw();
-    });
-    return () => cancelAnimationFrame(id);
-  }, [layers, processed, background, filter, sheetW, sheetH, pixelRatio]);
+    };
+    const id = requestAnimationFrame(() => draw(quick ?? filter));
+    const t = quick && setTimeout(() => draw(filter), 180);
+    return () => {
+      cancelAnimationFrame(id);
+      if (t) clearTimeout(t);
+    };
+  }, [layers, processed, background, filter, quick, m, paperW, paperH, pixelRatio]);
 
   // The preview has nothing to edit, so dragging moves around in it.
   const pan = (e: React.PointerEvent) => {
@@ -59,25 +68,29 @@ export default function Preview({ layers, processed, print, background, sheetW, 
         <div className="view" style={{ width: view.size.w, height: view.size.h }}>
         <Stage width={view.size.w} height={view.size.h} listening={false}>
           <Layer>
-            {print && <Rect x={x} y={y} width={sheetW * scale} height={sheetH * scale} fill={print.paperColor} />}
-            <Group x={x} y={y} scaleX={scale} scaleY={scale} clip={{ x: 0, y: 0, width: sheetW, height: sheetH * pulled }}>
-            <Group ref={group} clip={{ x: 0, y: 0, width: sheetW, height: sheetH }}>
+            {print && <Rect x={x - m * scale} y={y - m * scale} width={paperW * scale} height={paperH * scale} fill={print.paperColor} />}
+            <Group x={x} y={y} scaleX={scale} scaleY={scale} clip={{ x: -m, y: -m, width: paperW, height: paperH * pulled }}>
+            <Group ref={group}>
+              {/* No film over the margin: the sun turns it blue, unless there is nothing to print yet */}
+              {cyan && <Rect x={-m} y={-m} width={paperW} height={paperH} fill={layers.length ? "#fff" : "#000"} />}
+              <Group clip={{ x: 0, y: 0, width: sheetW, height: sheetH }}>
               <Rect width={sheetW} height={sheetH} fill={background} />
               {layers.filter((l) => l.visible && processed[l.id]).map((l) => (
                 <FilmImage key={l.id} layer={l} image={print || l.look.tones.tone !== "continuous" ? processed[l.id].film : processed[l.id].shown} pixelRatio={pixelRatio} />
               ))}
+              </Group>
             </Group>
             </Group>
           </Layer>
         </Stage>
         {!print && <span className="film-sheet" style={{ left: x, top: y, width: sheetW * scale, height: sheetH * scale }} />}
         {print?.process === "screen" && <span className="screen-frame" style={{ left: x - 17, top: y - 17, width: sheetW * scale + 34, height: sheetH * scale + 34 }} />}
-        {print?.process === "cyanotype" && <svg className="line" width={view.size.w} height={Math.max(0, y + 30)} aria-hidden="true">
+        {cyan && <svg className="line" width={view.size.w} height={Math.max(0, view.y + 30)} aria-hidden="true">
           {/* The print hangs to dry: a line across the wall and two clips on the sheet's top edge */}
-          <path d={`M0 ${y - 16}Q${view.size.w / 2} ${y - 4} ${view.size.w} ${y - 16}`} />
+          <path d={`M0 ${view.y - 12}Q${view.size.w / 2} ${view.y - 2} ${view.size.w} ${view.y - 12}`} />
           {[0.16, 0.84].map((f) => {
-            const cx = x + sheetW * scale * f;
-            return <g key={f} transform={`translate(${cx} ${y - 14})`}><rect x="-5" width="10" height="28" rx="2" /><path d="M-5 11H5M0 0V28" /></g>;
+            const cx = view.x + paperW * scale * f;
+            return <g key={f} transform={`translate(${cx} ${view.y - 11})`}><rect x="-5" width="10" height="28" rx="2" /><path d="M-5 11H5M0 0V28" /></g>;
           })}
         </svg>}
         {print && squeegee && <Squeegee x={x} y={y} w={sheetW * scale} h={sheetH * scale} ink={print.inkColor} s={squeegeeState} />}

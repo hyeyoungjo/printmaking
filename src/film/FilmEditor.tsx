@@ -33,7 +33,7 @@ const INITIAL: Settings = {
   background: "white", mirror: false, inkColor: INKS[0][1], paperColor: "#F6F5F0",
 };
 
-const SAVE_TEXT = { new: "", saving: "Saving", saved: "Saved in this browser", failed: "Couldn't save here. Use Save file." };
+const SAVE_TEXT = { new: "", saving: "Saving", saved: "Saved in this browser", failed: "Couldn't save here. Use Save project." };
 
 export default function FilmEditor({ project }: { project?: Project }) {
   const [id] = useState(() => project?.id ?? crypto.randomUUID());
@@ -265,7 +265,8 @@ export default function FilmEditor({ project }: { project?: Project }) {
           <button className="btn small" onClick={() => setAbout(true)}>About</button>
         <a className="btn small" href="#/film">New</a>
         <button className="btn small" onClick={() => setOpening(true)}>Open</button>
-        <button className="btn small" disabled={empty} onClick={saveFile} title="One file with everything, to edit again later or on another computer">Save file</button>
+        <button className="btn small" disabled={empty} onClick={saveFile} title="A file to open and edit again, here or on another computer">Save project</button>
+          <button className="btn small primary" disabled={empty} onClick={() => setExporting(true)} title="A PDF or PNG to print on transparency film">Export film</button>
         </nav>
         <span className="name-fit" data-value={name}>
           <input className="project-name" size={1} aria-label="Project name" value={name} maxLength={80}
@@ -289,7 +290,6 @@ export default function FilmEditor({ project }: { project?: Project }) {
           <h2>Workbench</h2>
           <span className="bench-tools">
             <ZoomControl z={benchZoom} label="Workbench zoom" />
-            <button className="btn small primary" disabled={empty} onClick={() => setExporting(true)}>Export</button>
           </span>
         </div>
         <SheetCanvas layers={layers} processed={processed} background={background} snapRef={snapRef}
@@ -303,7 +303,7 @@ export default function FilmEditor({ project }: { project?: Project }) {
           {empty ? (
             <div className="empty">
               <p className="empty-title">Drop photos onto the sheet</p>
-              <p className="hint">JPG or PNG. Photos stay on your computer.</p>
+              <p className="hint">JPG or PNG. Nothing is uploaded.</p>
               <label className="btn primary">Choose photos
                 <input type="file" accept="image/*" multiple hidden onChange={(e) => e.target.files && addFiles(e.target.files)} />
               </label>

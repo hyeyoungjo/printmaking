@@ -407,8 +407,8 @@ export function ExportDialog({ s, set, name, job, onClose, onDone }: {
       <div className="dialog export" role="dialog" aria-modal="true" aria-labelledby="exp-title" onClick={(e) => e.stopPropagation()}>
         <div className="export-thumb">{thumb && <img src={thumb} alt="The sheet as it will be saved" />}</div>
         <div>
-          <h2 id="exp-title">Export</h2>
-          <p className="hint">Saves the workbench exactly as it looks, at full size.</p>
+          <h2 id="exp-title">Export film</h2>
+          <p className="hint">The workbench exactly as it looks, at full size, to print on transparency film.</p>
           <Field title="Format">
             <Segmented label="Format" value={format} onChange={setFormat} options={[["pdf", "PDF"], ["png", "PNG"]]} />
             <Segmented label="Resolution" value={dpi} onChange={setDpi} options={[["300", "300 dpi"], ["600", "600 dpi"]]} />

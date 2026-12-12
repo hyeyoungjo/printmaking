@@ -28,13 +28,14 @@ const TITLE_BAND = 72; // band above the app for "Step n" titles
 const overlay = (BAND: number, TOP: number) => `
 (() => {
   const css = \`
-    #demo-cursor { position: fixed; z-index: 2147483647; width: 18px; height: 18px; margin: -2px 0 0 -2px; pointer-events: none;
-      background: no-repeat url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18'><path d='M2 2l13 6-6 1.5L7 16z' fill='%23111' stroke='white' stroke-width='1.2'/></svg>"); }
-    .demo-ripple { position: fixed; z-index: 2147483646; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%;
-      border: 2px solid rgba(18,62,107,.9); pointer-events: none; animation: demo-rip .5s ease-out forwards; }
+    #demo-cursor { position: fixed; z-index: 2147483647; width: 44px; height: 44px; margin: -4px 0 0 -4px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); pointer-events: none;
+      background: no-repeat url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 18 18'><path d='M2 2l13 6-6 1.5L7 16z' fill='%23111' stroke='white' stroke-width='1.2'/></svg>"); }
+    .demo-ripple { position: fixed; z-index: 2147483646; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%;
+      border: 5px solid rgba(201,42,66,.9); pointer-events: none; animation: demo-rip .65s ease-out forwards; }
     @keyframes demo-rip { from { transform: scale(.3); opacity: 1 } to { transform: scale(1.4); opacity: 0 } }
     html, body { background: #fff; }
-    .editor { height: calc(100vh - ${BAND + TOP}px) !important; margin-top: ${TOP}px; }
+    .editor { height: calc(100vh - ${BAND + TOP}px) !important; margin-top: ${TOP}px; transform-origin: 0 0; transition: transform .85s cubic-bezier(.5,0,.2,1); }
+    body { overflow: hidden; }
     #demo-scene { position: fixed; inset: 0; z-index: 2147483640; display: none; overflow: hidden; background: #cfcabf; }
     #demo-scene img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .7s; animation: demo-drift 9s linear forwards; }
     #demo-scene img.on { opacity: 1; }
@@ -81,9 +82,9 @@ const overlay = (BAND: number, TOP: number) => `
     const card = document.createElement('div'); card.id = 'demo-card'; document.body.appendChild(card);
     window.__demoStep = (n, t) => { st.innerHTML = ''; if (!t) { st.style.display = 'none'; return; } st.style.display = 'flex'; st.textContent = t; };
     const scene = document.createElement('div'); scene.id = 'demo-scene'; scene.innerHTML = '<div id="demo-title"></div>'; document.body.appendChild(scene);
-    window.__demoScene = (src) => { if (!src) { scene.style.display = 'none'; return; } scene.style.display = 'block'; scene.querySelector('#demo-title').style.display = 'none';
+    window.__demoScene = (src) => { c.style.opacity = src ? 0 : 1; if (!src) { scene.style.display = 'none'; return; } scene.style.display = 'block'; scene.querySelector('#demo-title').style.display = 'none';
       scene.querySelectorAll('img.on').forEach((i) => setTimeout(() => i.remove(), 800)); const i = new Image(); i.onload = () => requestAnimationFrame(() => i.classList.add('on')); i.src = src; scene.appendChild(i); };
-    window.__demoTitle = (line, small) => { scene.style.display = 'block'; scene.querySelectorAll('img').forEach((i) => i.remove()); const t = scene.querySelector('#demo-title'); t.style.display = 'grid'; window.__demoStep(0, '');
+    window.__demoTitle = (line, small) => { c.style.opacity = 0; scene.style.display = 'block'; scene.querySelectorAll('img').forEach((i) => i.remove()); const t = scene.querySelector('#demo-title'); t.style.display = 'grid'; window.__demoStep(0, '');
       t.innerHTML = '<div class="about" style="zoom:2"><h1>' + (window.__demoBanner || 'Printmaking') + '</h1></div><p></p><small></small>'; t.querySelector('p').textContent = line; t.querySelector('small').textContent = small || ''; };
     window.__demoCard = (title, items, sub, notes) => {
       if (!title) { card.style.display = 'none'; return; }
@@ -116,10 +117,22 @@ const overlay = (BAND: number, TOP: number) => `
       tip.style.top = (above ? r.y - pad - th - 14 : r.y + r.h + pad + 14) + 'px';
       tip.style.setProperty('--ax', Math.max(12, Math.min(tw - 30, r.x + r.w / 2 - left - 9)) + 'px');
     };
+    let cam = { s: 1, x: 0, y: 0 };
+    // Moves in on part of the app (client rects), or back out to all of it
+    window.__demoFocus = (rs, max) => {
+      const ed = document.querySelector('.editor'), vw = innerWidth, vh = innerHeight - ${TOP}; let n = { s: 1, x: 0, y: 0 };
+      if (rs && rs.length) {
+        const b = rs.map((r) => ({ l: (r.x - cam.x) / cam.s, t: (r.y - ${TOP} - cam.y) / cam.s, r: (r.x + r.w - cam.x) / cam.s, b: (r.y + r.h - ${TOP} - cam.y) / cam.s }));
+        const l = Math.min(...b.map((q) => q.l)), t = Math.min(...b.map((q) => q.t)), r = Math.max(...b.map((q) => q.r)), o = Math.max(...b.map((q) => q.b));
+        const s = Math.max(1, Math.min(max, vw / (r - l + 30), vh / (o - t + 30))), fit = (v, full) => Math.min(0, Math.max(full - full * s, v));
+        n = { s, x: fit(vw / 2 - ((l + r) / 2) * s, vw), y: fit(vh / 2 - ((t + o) / 2) * s, vh) };
+      }
+      cam = n; ed.style.transform = n.s === 1 ? '' : 'translate(' + n.x + 'px,' + n.y + 'px) scale(' + n.s + ')';
+    };
     window.__demoCardReveal = (i) => { const li = card.querySelectorAll('li')[i]; if (li) li.classList.add('on'); };
     addEventListener('mousemove', (e) => { c.style.left = e.clientX + 'px'; c.style.top = e.clientY + 'px'; }, true);
     addEventListener('mousedown', (e) => { const r = document.createElement('div'); r.className = 'demo-ripple';
-      r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px'; document.body.appendChild(r); setTimeout(() => r.remove(), 600); }, true);
+      r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px'; document.body.appendChild(r); setTimeout(() => r.remove(), 700); }, true);
     window.__demoCaption = (t) => { cap.textContent = t; };
     window.__demoKey = (t) => { k.textContent = t; k.style.opacity = '1'; clearTimeout(window.__demoKeyT); window.__demoKeyT = setTimeout(() => k.style.opacity = '0', 900); };
   };
@@ -149,6 +162,8 @@ export interface Demo {
   title(text: string): Promise<void>;
   /** Full-screen picture; null goes back to the app. */
   scene(src: string | null, label?: string): Promise<void>;
+  /** Move the camera in on these parts of the app; null for all of it. */
+  focus(targets: Locator[] | null, max?: number): Promise<void>;
   /** Full-screen card with the app's banner. */
   card(line: string, small?: string): Promise<void>;
   /** Full-screen workflow card listing the steps; each step appears as its line is spoken. */
@@ -336,6 +351,13 @@ export async function record(name: string, script: (d: Demo) => Promise<void>,
     async scene(src, label) {
       await page.evaluate(`window.__demoScene(${JSON.stringify(src)})`);
       if (src && storyboard) { currentStep = label ?? ''; await hold(1000); await frame(''); }
+    },
+    async focus(targets, max = 1.9) {
+      await page.evaluate('window.__demoPoint(null)');
+      const rs = [];
+      for (const t of targets ?? []) { const b = await t.boundingBox(); if (b) rs.push({ x: b.x, y: b.y, w: b.width, h: b.height }); }
+      await page.evaluate(`window.__demoFocus(${JSON.stringify(rs)}, ${max})`);
+      await hold(950);
     },
     async card(line, small) {
       await page.evaluate(`window.__demoTitle(${JSON.stringify(line)}, ${JSON.stringify(small ?? '')})`);

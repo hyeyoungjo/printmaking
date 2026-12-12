@@ -11,7 +11,7 @@ export const ui = (page: Page) => ({
   fresh: page.getByRole('link', { name: 'New' }),
   sheet: page.locator('.sheet-wrap'),
   previews: page.locator('.preview-view'),
-  cut: page.getByText('Cut out the subject'),
+  cut: page.locator('.switch', { hasText: 'Cut out the subject' }),
   working: page.locator('.progress'),
   addPattern: page.getByRole('button', { name: '+ Pattern' }),
   own: page.getByRole('button', { name: 'Make your own' }),
@@ -24,7 +24,12 @@ export const ui = (page: Page) => ({
   halftone: page.getByRole('button', { name: 'Use halftone' }),
   positive: page.getByRole('button', { name: 'Make all positive' }),
   red: page.getByRole('button', { name: 'Red ink' }),
-  exportButton: page.locator('.bench-tools .primary'),
+  printHead: page.locator('.print-head'),
+  printView: page.locator('.preview-view').last(),
+  filmView: page.locator('.preview-view').first(),
+  tools: page.locator('.panel.right .section').first(),
+  layer: (name: string) => page.locator('.layer-list li', { hasText: name }),
+  exportButton: page.getByRole('button', { name: 'Export film' }),
 });
 
 /** One stroke on the tile, in tile units (0..100). */

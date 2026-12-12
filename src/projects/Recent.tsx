@@ -19,7 +19,7 @@ export function OpenFile({ className = "btn", onError }: { className?: string; o
   };
   return (
     <>
-      <button className={className} onClick={() => input.current?.click()}>Open a file</button>
+      <button className={className} onClick={() => input.current?.click()}>Open a project file</button>
       <input ref={input} type="file" accept=".printmaking" hidden
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) open(f); }} />
     </>

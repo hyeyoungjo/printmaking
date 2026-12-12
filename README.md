@@ -8,7 +8,7 @@ Turn photos into film for cyanotype and screen printing, in your browser.
 
 ![The workbench with the example open](docs/screenshot.png)
 
-Your photos never leave your computer. There is no account and no server.
+Your images stay in your browser. Nothing is uploaded.
 
 ## What it does
 
@@ -17,9 +17,9 @@ Your photos never leave your computer. There is no account and no server.
 - **Contrast, halftone, saturation**: levels, dots, lines or solid black and white, and how light each color prints.
 - **Patterns**: eight ornaments drawn from formulas, or make your own from one tile or a photo. Cut them to any shape.
 - **Draw**: pen, dots, leaves and lace, with symmetry and a kaleidoscope.
-- **Export**: PDF or PNG at the paper's real size, 300 or 600 dpi. Optional mirroring, exposure test strip and registration marks.
+- **Export film**: PDF or PNG at the paper's real size, 300 or 600 dpi. Optional mirroring, exposure test strip and registration marks.
 
-Work saves itself in your browser. **Save file** makes one `.printmaking` file you can open again on any computer.
+Work saves itself in your browser. **Save project** makes one `.printmaking` file you can open again on any computer.
 
 Print the PDF on transparency film at **100% scale**.
 

@@ -15,15 +15,15 @@ One editor screen. Canvas = the sheet of paper. (Squoosh layout, Photopea layers
 Workbench = the film being made. Preview = what that film prints. Export saves the workbench exactly as it looks.
 The settings panel shows the settings of the selected layer, and nothing else. No fixed order of steps.
 The lines between panels drag to resize them (remembered; double-click resets). Film and Transform are one line each. The other tools fold, only when clicked, and show their value when closed. Cutout starts open, the rest closed, so nothing scrolls at first.
-- **Top bar**: project name, save state, **New**, **Open**, **Save file**. One project is one sheet of paper.
-  Work saves itself in this browser. **Save file** makes one `.printmaking` file with the photos and every setting, to edit again anywhere.
+- **Top bar**: project name, save state, **About**, **New**, **Open**, **Save project** (to edit again), **Export film** (to print). One project is one sheet of paper.
+  Work saves itself in this browser. **Save project** makes one `.printmaking` file with the photos and every setting, to edit again anywhere.
 - **Left: Layers**: photos front to back, **Paper** always at the bottom. Show/hide, reorder, remove, add.
   Photos land in a grid by default (paper direction and columns chosen so they print largest);
   placing one by hand stops that, and **Arrange in a grid** brings it back.
-- **Workbench**: drag to move, corners to scale, round handle to rotate, brush. Above it: Export. Zoom: pinch or ⌘/Ctrl + wheel around the pointer, − / + buttons, Fit.
+- **Workbench**: drag to move, corners to scale, round handle to rotate, brush. Zoom: pinch or ⌘/Ctrl + wheel around the pointer, − / + buttons, Fit.
 - **Preview** (live, never changes the work, same gray as the workbench): two stages, one above the other.
   **Film**: the sheet on transparency, see-through where it is white. **Print**: what that film makes as a **Cyanotype** or a
-  **Screen print**, in Prussian blue, hung to dry; or flat in the screen frame, where a squeegee pours and pulls the ink on each new color and can be dragged. Paper color for both, six ink pots and a mixer for screen print only (green at first: the film is black, the ink is any color). Says when photos will print inverted or a screen print
+  **Screen print**, in Prussian blue with a brushed, slightly bled look taken from real prints (preview only), hung to dry; or flat in the screen frame, where a squeegee pours and pulls the ink on each new color and can be dragged. Paper color for both, six ink pots and a mixer for screen print only (green at first: the film is black, the ink is any color). Says when photos will print inverted or a screen print
   still has grays, with a warning icon, a one-click fix and **Ignore**; warnings never block export. One zoom for both, top right like the workbench's.
 - **Settings, photo selected**: **Film** (positive / negative, per photo), Transform (flip, rotate 90°), Cutout (edge, softness, fix by hand with + Keep / − Erase), Halftone per photo (off / dots / lines / solid, shown on the workbench), Contrast
   (levels, Auto, texture), Saturation (and how light each color prints).

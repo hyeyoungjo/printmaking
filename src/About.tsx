@@ -59,7 +59,7 @@ export default function About({ onClose }: { onClose: () => void }) {
           <button className="btn primary" onClick={() => openExample().then(onClose, () => setError(true))}>Open this example</button>
           <button className="btn" onClick={onClose}>Start my own</button>
           {error && <span className="error" role="alert">Couldn't open it. Check your connection.</span>}
-          <small>Free. Your photos never leave your computer. <a href="https://github.com/hyeyoungjo/printmaking" target="_blank" rel="noopener noreferrer">Source on GitHub</a></small>
+          <small>Your images stay in your browser. Nothing is uploaded. <a href="https://github.com/hyeyoungjo/printmaking" target="_blank" rel="noopener noreferrer">Source on GitHub</a></small>
         </div>
       </div>
     </div>

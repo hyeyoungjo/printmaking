@@ -30,7 +30,9 @@ const out: Record<string, string> = await page.evaluate(`(async () => {
   const look = (o) => ({ ...DEFAULT_LOOK, levels: { black: 12, mid: .42, white: 226 }, localContrast: .35, mix: { r: .25, g: 0, b: -.1 }, cutout: { on: true, edge: 0, soft: 1, strokes: [] }, ...o });
   const head = { x: 22, y: 92, width: 570, height: 760 };
   const make = (negative, tones) => [
-    pattern('Seeds', 'seeds', W, H, .42, .34, 11),
+    // the ornament drawn in the video with a single stroke
+    art('Pattern', { type: 'pattern', w: W, h: H, fill: true, spec: { kind: 'custom', size: .4, weight: .4, seed: 1, tile: { layout: 'grid',
+      strokes: [{ brush: 'leaves', color: '#000', size: 5, symmetry: '8', points: [[53,44],[55.5,39],[58,34],[62.5,30],[67,26],[68.5,20],[70,14],[66,10.5],[62,7],[57.5,8],[53,9]] }] } } }),
     pattern('Halo', 'mandala', 590, 590, 1, .42, 8, { x: 11, y: 22 }),
     layer({ name: 'Haru and me', src: photo, maskSrc: mask, negative, look: look(tones ? { tones } : {}), ...head }),
     art('Garden', { type: 'drawing', w: W, h: H, fill: false, strokes: garden }),
