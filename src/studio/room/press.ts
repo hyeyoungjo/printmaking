@@ -97,7 +97,8 @@ export function press(m: Mats) {
 
   const solid = new THREE.MeshBasicMaterial();
   const ghost = (g: THREE.BufferGeometry) => { const o = new THREE.Mesh(g, solid); o.visible = false; group.add(o); return o; };
-  const wheelAim = ghost(new THREE.CylinderGeometry(RIM + 0.03, RIM + 0.03, 0.12, 20).rotateX(Math.PI / 2)), feltAim = ghost(new THREE.BoxGeometry(FELT.len, 0.06, FELT.w));
+  // The wheel answers only on its rim, so the felts behind it can still be reached.
+  const wheelAim = ghost(new THREE.TorusGeometry(RIM, 0.06, 6, 24)), feltAim = ghost(new THREE.BoxGeometry(FELT.len, 0.1, FELT.w));
   wheelAim.position.copy(wheel.position);
 
   let run = 0, up = 0; // run 0 = the bed out to the right, 1 = through to the left
@@ -109,7 +110,7 @@ export function press(m: Mats) {
     const x0 = s - 0.5;
     felts.forEach((f) => f.bend(up, x0));
     if (up > 0.5) feltAim.position.set(-0.08, topY + 0.12, 0); else feltAim.position.set(x0 + FELT.len / 2 + 0.06, BED.y + 0.05, 0);
-    feltAim.scale.x = up > 0.5 ? 0.4 : 0.9;
+    feltAim.scale.set(up > 0.5 ? 0.45 : 0.95, up > 0.5 ? 3 : 1, 1);
   };
   pose();
   const use = (game: Game) => {

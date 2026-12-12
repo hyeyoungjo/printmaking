@@ -194,8 +194,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
 
   // aprons on the hooks: one hook is empty, because you are wearing that one
   const hooks = spot("hooks");
-  for (const i of [0, 2]) models.push(stand(scene, "apron", { h: 0.98 }, X0 + 0.085, 0.765, hooks.z + hooks.w / 2 - hooks.w * (i + 0.5) / 4, Math.PI / 2)
-    .then((g) => g?.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.MeshStandardMaterial).color.setRGB(0.74, 0.8, 1); }))); // toward the canvas you are wearing
+  for (const i of [0, 2]) models.push(stand(scene, "apron", { h: 1.12 }, X0 + 0.06, 0.63, hooks.z + hooks.w / 2 - hooks.w * (i + 0.5) / 4, Math.PI / 2));
   // plants and textures for the plexiglass plate, in their boxes
   const plexi = spot("plexi");
   models.push(stand(scene, "boxplants", { w: 0.36 }, plexi.x - 0.1, TOP, plexi.z + 0.2, Math.PI, true), stand(scene, "boxtextures", { w: 0.36 }, plexi.x + 0.32, TOP, plexi.z + 0.2, Math.PI, true));

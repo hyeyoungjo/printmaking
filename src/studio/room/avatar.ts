@@ -64,7 +64,7 @@ export async function loadAvatar(): Promise<Avatar | null> {
   const walk = mixer.clipAction(walkClip).play();
   const idle = mixer.clipAction(THREE.AnimationUtils.subclip(idleFile.animations[0], "stand", 0, 165, 30)).setLoop(THREE.LoopPingPong, Infinity).play();
   // On top of the recording: hips toward where you walk with the chest kept forward, and a head that looks where you look.
-  const extra = ["Hips", "Spine", "Neck", "Head", "LeftUpLeg", "RightUpLeg"].map((name) => ({ name, b: bone(name), q: new THREE.Quaternion() }));
+  const extra = ["Hips", "Spine", "Neck", "Head", "LeftFoot", "RightFoot"].map((name) => ({ name, b: bone(name), q: new THREE.Quaternion() }));
   const frame = new THREE.Quaternion(), pw = new THREE.Quaternion(), r = new THREE.Quaternion(), e = new THREE.Euler();
   const turn = (b: THREE.Bone, x: number, y: number, z = 0) => {
     b.parent!.getWorldQuaternion(pw).premultiply(frame); // the parent, seen from the body
@@ -96,11 +96,10 @@ export async function loadAvatar(): Promise<Avatar | null> {
     const by = Object.fromEntries(extra.map((x) => [x.name, x.b]));
     turn(by.Hips, 0, twist); by.Hips.updateWorldMatrix(false, true);
     turn(by.Spine, 0, -twist); by.Spine.updateWorldMatrix(false, true);
-    // The recording walks with the toes turned out. Each leg is turned from the hip until its foot points where it is going.
+    // The recording walks with the toes turned out. Each foot is turned at the ankle until it points where it is going; the knees are left as recorded.
     for (const side of ["Left", "Right"]) {
       const toe = bone(side + "ToeBase").getWorldPosition(v1).sub(bone(side + "Foot").getWorldPosition(v2)).applyQuaternion(frame);
-      turn(by[side + "UpLeg"], 0, Math.atan2(toe.x, -toe.z) * 0.9);
-      by[side + "UpLeg"].updateWorldMatrix(false, true);
+      turn(by[side + "Foot"], 0, Math.atan2(toe.x, -toe.z) * 0.8);
     }
     turn(by.Neck, m.pitch * 0.35, 0); turn(by.Head, m.pitch * 0.4, 0);
   };
