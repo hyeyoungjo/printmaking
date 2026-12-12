@@ -1,0 +1,61 @@
+// Walks the whole cyanotype process in the studio and saves a picture at each step.
+// Usage: OUT=<folder> npx tsx studio-walk.ts   (dev server on 5179)
+import { chromium } from 'playwright';
+const O = (process.env.OUT ?? '.') + '/';
+const b = await chromium.launch({ channel: 'chrome', args: process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--use-angle=metal'] });
+const p = await (await b.newContext({ viewport: { width: 1280, height: 760 } })).newPage();
+p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log('LOG', m.text().slice(0, 400)));
+await p.goto('http://localhost:5179/#/studio');
+await p.getByRole('button', { name: 'Walk in' }).click({ timeout: 20000 });
+let n = 0;
+const shot = async (name: string) => { await p.waitForTimeout(120); await p.screenshot({ path: `${O}${String(n++).padStart(2, '0')}-${name}.png` }); };
+const wait = (ms: number) => p.waitForTimeout(ms);
+const act = async (re: string) => { const r = await p.evaluate(`(() => { const g = window.__studio, h = g.hots.find((h) => new RegExp(${JSON.stringify(re)}).test(h.label() ?? '')); if (!h) return 'NO ' + ${JSON.stringify(re)} + ' among: ' + g.hots.map((h) => h.label()).filter(Boolean).join(' | '); h.use(); g.refreshHint(); return 'ok'; })()`); if (r !== 'ok') console.log(r); };
+const ptr = (type: string, x: number, y: number, z: number) => p.evaluate(`(() => { const g = window.__studio, R = g.ray.ray.constructor, c = g.camera.position; const d = c.clone().set(${x}, ${y}, ${z}).sub(c).normalize(); return g.station.pointer(${JSON.stringify(type)}, new R(c.clone(), d), {}); })()`);
+const drag = async (pts: [number, number, number][], ms = 16) => { await ptr('down', ...pts[0]); for (const q of pts) { await ptr('move', ...q); await wait(ms); } await ptr('up', ...pts[pts.length - 1]); };
+const line = (a: [number, number, number], c: [number, number, number], k = 24) => Array.from({ length: k + 1 }, (_, i) => a.map((v, j) => v + (c[j] - v) * (i / k)) as [number, number, number]);
+const hud = () => p.evaluate(`JSON.stringify((({ objective, hint, prompt, actions, meter, items }) => ({ objective, hint, actions, meter, items }))(window.__studio.hud))`);
+const action = (id: string) => p.evaluate(`window.__studio.station.action(${JSON.stringify(id)})`);
+
+await act('apron'); await wait(1200);
+await act('Print the film'); await wait(3200); await act('Take the film'); await wait(900); console.log(await hud());
+await act('Coat the paper'); await wait(1100); await shot('coat-start');
+await act('Pour in A'); await wait(2700); await act('Pour in B'); await wait(2700); await shot('mixed');
+await act('Pick up the brush'); await wait(300);
+const Y = 0.904, tx = -2.2, tz = -2.41;
+const dip = async () => { await ptr('move', tx + 0.4, Y, tz + 0.06); await ptr('down', tx + 0.4, Y, tz + 0.06); await ptr('up', tx + 0.4, Y, tz + 0.06); await wait(800); };
+await dip();
+await drag(line([tx - 0.11, Y, tz - 0.17], [tx - 0.1, Y, tz + 0.17])); await shot('stroke1');
+await drag(line([tx - 0.045, Y, tz + 0.17], [tx - 0.04, Y, tz - 0.17]));
+await drag(line([tx + 0.02, Y, tz - 0.17], [tx + 0.025, Y, tz + 0.17])); await shot('running-dry');
+await dip();
+await drag(line([tx + 0.085, Y, tz + 0.17], [tx + 0.09, Y, tz - 0.17]));
+await drag(line([tx + 0.12, Y, tz - 0.16], [tx - 0.12, Y, tz - 0.15]));
+await dip();
+await drag(line([tx - 0.12, Y, tz + 0.15], [tx + 0.12, Y, tz + 0.16]));
+await drag(line([tx - 0.12, Y, tz + 0.02], [tx + 0.12, Y, tz]));
+await wait(600); await shot('coated'); console.log(await hud());
+await action('dry'); await wait(1300); await shot('carrying');
+await act('dark to dry'); await wait(1700); await shot('drawer'); await wait(7500); await shot('dried'); console.log(await hud());
+await act('contact frame'); await wait(1300); await shot('frame');
+await act('Lay the film'); await wait(800); await act('Close the glass'); await wait(800); await shot('glass');
+await act('Raise the blind'); await wait(4000); await shot('sun-3min'); await wait(4500); await shot('sun-8min'); await wait(4200); await shot('sun-12min'); console.log(await hud());
+await act('Lower the blind'); await wait(1200); await act('Open the frame'); await wait(800); await shot('exposed');
+await act('Take the print'); await wait(1300); await shot('carry-exposed');
+await act('wash tray'); await wait(1500); await shot('in-tray'); console.log(await hud());
+await act('water on'); await wait(800); await shot('tap');
+const wy = 0.69, cx = 0.74, cz = -2.4;
+for (let k = 0; k < 5; k++) {
+  await drag([...line([cx - 0.13, wy, cz + 0.12], [cx + 0.13, wy, cz - 0.1], 14), ...line([cx + 0.13, wy, cz + 0.1], [cx - 0.13, wy, cz - 0.12], 14)], 28);
+  if (k === 0) await shot('washing'); if (k === 2) await shot('washing-more');
+}
+await wait(4000); await shot('washed'); console.log(await hud(), await p.evaluate(`JSON.stringify(window.__studio.stats)`));
+await action('lift'); await wait(1200); await shot('lifted');
+await act('peroxide'); await wait(1500); await shot('peroxide'); await wait(2200); await shot('deepened');
+await p.evaluate(`window.__studio.stepBack()`); await wait(1200);
+await p.evaluate(`(() => { const g = window.__studio; g.pos.set(1.6, 0, 1.4); g.yaw = Math.PI; g.pitch = 0.1; g.wake(1); })()`); await wait(500);
+await act('Hang it'); await wait(2500); await shot('hung'); await wait(8500); await shot('finished'); console.log(await hud());
+const pic = await p.evaluate(`window.__studio.hud.finished`);
+if (pic) (await import('node:fs')).writeFileSync(O + 'print.jpg', Buffer.from(String(pic).split(',')[1], 'base64'));
+console.log(await p.evaluate(`JSON.stringify({ calls: window.__studio.renderer.info.render.calls, tris: window.__studio.renderer.info.render.triangles, tex: window.__studio.renderer.info.memory.textures, geo: window.__studio.renderer.info.memory.geometries })`));
+await b.close();

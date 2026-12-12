@@ -291,6 +291,7 @@ export default function FilmEditor({ project }: { project?: Project }) {
             <a className="btn small" href="#/film">New</a>
             <button className="btn small" onClick={() => setOpening(true)}>Open</button>
             <button className="btn small" disabled={empty} onClick={saveFile} title="A file to open and edit again, here or on another computer">Save project</button>
+            <a className="btn small" href={project ? `#/studio/${id}` : "#/studio"} title="Print it by hand in the studio">Studio</a>
             <a className="btn small in-menu" href={KOFI} target="_blank" rel="noopener noreferrer">Buy me a coffee</a>
             <a className="btn small in-menu" href="https://hyeyoungjo.com" target="_blank" rel="noopener noreferrer">Developed by Hye-Young</a>
           </span>

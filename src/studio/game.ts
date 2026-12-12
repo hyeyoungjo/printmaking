@@ -1,0 +1,417 @@
+// The loop, the walker and the hands: everything a station needs to be stood at and used.
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { sfx, startAudio } from "./audio";
+import { ROOM, buildWorld, type World } from "./world";
+
+export interface Hud {
+  objective: string;
+  prompt: string | null; // what a click would do now
+  mode: "walk" | "work";
+  station: string | null;
+  hint: string | null; // how to use the station you are at
+  locked: boolean; // the pointer is steering the view
+  touch: boolean;
+  later: string | null; // "40 minutes later"
+  items: string[];
+  actions: { id: string; label: string }[]; // buttons for the station you are at
+  meter: { label: string; value: string } | null;
+  finished: string | null; // a picture of the finished print
+}
+
+/** Something that can be pointed at and used. `label` null = not now. */
+export interface Hot { obj: THREE.Object3D; label: () => string | null; use: () => void; reach?: number }
+
+export interface Station {
+  name: string;
+  eye: THREE.Vector3;
+  look: THREE.Vector3;
+  hint?: () => string | null;
+  enter?: () => void;
+  leave?: () => void;
+  /** Pointer over the work, as a ray. Return true on "down" to keep the gesture (the click then uses nothing). */
+  pointer?: (type: "down" | "move" | "up", ray: THREE.Ray, e: PointerEvent) => boolean | void;
+  action?: (id: string) => void;
+}
+
+interface Tween { t: number; dur: number; step: (k: number) => void; done?: () => void }
+const ease = (k: number) => k * k * (3 - 2 * k);
+const EYE = 1.6, RADIUS = 0.27;
+
+export class Game {
+  renderer: THREE.WebGLRenderer;
+  camera = new THREE.PerspectiveCamera(64, 1, 0.04, 30);
+  world: World;
+  scene: THREE.Scene;
+  body = new THREE.Group(); // follows the walker, turning but never tilting: the apron hangs from it
+  hand = new THREE.Group(); // what is being carried, in the corner of the view
+  hud: Hud = { objective: "", prompt: null, mode: "walk", station: null, hint: null, locked: false, touch: false, later: null, items: [], actions: [], meter: null, finished: null };
+  onHud: (h: Hud) => void = () => {};
+  pos = new THREE.Vector3(-1.5, 0, 2.2);
+  yaw = 0.62; // looking toward the pegs and into the room
+  pitch = -0.06;
+  hots: Hot[] = [];
+  ticks: ((dt: number) => boolean | void)[] = []; // return true while something is still changing
+  station: Station | null = null;
+  private stations = new Map<THREE.Object3D, Station>();
+  private tweens: Tween[] = [];
+  private keys = new Set<string>();
+  private awakeUntil = 0;
+  private raf = 0;
+  private last = 0;
+  private ray = new THREE.Raycaster();
+  private aim: Hot | null = null;
+  private walkPose = { pos: new THREE.Vector3(), yaw: 0, pitch: 0 };
+  private bob = 0;
+  private stepAt = 0;
+  private stick = { id: -1, x: 0, y: 0, ox: 0, oy: 0 };
+  private drag = { id: -1, x: 0, y: 0, moved: 0, kept: false };
+  private noLock = !matchMedia("(pointer: fine)").matches;
+  private ratio = Math.min(1.5, devicePixelRatio);
+  private slow = 0;
+  private fast = 0;
+  private disposed = false;
+  private observer: ResizeObserver;
+  stats = { ms: 0, frames: 0 };
+
+  private canvas: HTMLCanvasElement;
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false; // drawn once, and again only when something that casts one moves
+    this.world = buildWorld(this.renderer);
+    // Something for steel, glass and water to reflect: a plain lit room, made once.
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.world.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.world.scene.environmentIntensity = 0.45;
+    pmrem.dispose();
+    this.scene = this.world.scene;
+    this.scene.userData.wake = () => this.wake();
+    this.scene.add(this.camera, this.body);
+    this.camera.add(this.hand);
+    this.camera.rotation.order = "YXZ";
+    this.hud.touch = this.noLock;
+    this.world.relight();
+
+    this.observer = new ResizeObserver(() => this.resize());
+    this.observer.observe(canvas.parentElement!);
+    this.resize();
+    const on = <K extends keyof DocumentEventMap>(el: HTMLElement | Document, k: K, f: (e: DocumentEventMap[K]) => void, o?: AddEventListenerOptions) => {
+      el.addEventListener(k, f as EventListener, o);
+      this.off.push(() => el.removeEventListener(k, f as EventListener, o));
+    };
+    on(document, "keydown", (e) => this.key(e, true));
+    on(document, "keyup", (e) => this.key(e, false));
+    on(document, "pointerlockchange", () => this.setHud({ locked: document.pointerLockElement === canvas }));
+    on(document, "pointerlockerror", () => { this.noLock = true; });
+    on(canvas, "pointerdown", (e) => this.down(e));
+    on(canvas, "pointermove", (e) => this.move(e));
+    on(canvas, "pointerup", (e) => this.up(e));
+    on(canvas, "pointercancel", (e) => this.up(e));
+    on(canvas, "contextmenu", (e) => e.preventDefault());
+    this.raf = requestAnimationFrame(this.frame);
+  }
+  private off: (() => void)[] = [];
+
+  dispose() {
+    this.disposed = true;
+    cancelAnimationFrame(this.raf);
+    this.observer.disconnect();
+    this.off.forEach((f) => f());
+    if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      m.geometry?.dispose();
+      for (const mat of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) {
+        for (const v of Object.values(mat)) if (v instanceof THREE.Texture) v.dispose();
+        mat.dispose();
+      }
+    });
+    this.renderer.dispose();
+  }
+
+  /* ---------- drawing only when something moves ---------- */
+
+  wake(seconds = 0.25) { this.awakeUntil = Math.max(this.awakeUntil, performance.now() + seconds * 1000); }
+  tween(dur: number, step: (k: number) => void, done?: () => void) { this.tweens.push({ t: 0, dur, step, done }); this.wake(); }
+  wait(seconds: number, done: () => void) { this.tween(seconds, () => {}, done); }
+
+  private resize() {
+    const el = this.canvas.parentElement!, w = el.clientWidth || 1, h = el.clientHeight || 1;
+    this.renderer.setPixelRatio(this.ratio);
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.fov = w < h ? 78 : 64; // a tall phone sees as much of the table as a wide screen
+    this.camera.updateProjectionMatrix();
+    this.wake();
+  }
+
+  private frame = (now: number) => {
+    if (this.disposed) return;
+    this.raf = requestAnimationFrame(this.frame);
+    const dt = Math.min(0.05, (now - this.last) / 1000 || 0.016), gap = now - this.last;
+    this.last = now;
+    let active = now < this.awakeUntil;
+    if (this.hud.mode === "walk" && this.walk(dt)) active = true;
+    for (let i = this.tweens.length - 1; i >= 0; i--) {
+      const tw = this.tweens[i];
+      tw.t = Math.min(1, tw.t + dt / tw.dur);
+      tw.step(tw.t);
+      if (tw.t >= 1) { this.tweens.splice(i, 1); tw.done?.(); }
+      active = true;
+    }
+    for (const f of this.ticks) if (f(dt)) active = true;
+    if (!active) { this.slow = this.fast = 0; return; }
+    this.place();
+    this.renderer.render(this.scene, this.camera);
+    this.stats.frames++;
+    if (gap < 200) this.adapt(gap);
+  };
+
+  /** Fewer pixels when frames come late, more again when there is time to spare. */
+  private adapt(ms: number) {
+    this.stats.ms += (ms - this.stats.ms) * 0.05;
+    if (ms > 24) this.slow++; else this.slow = Math.max(0, this.slow - 1);
+    if (ms < 14) this.fast++; else this.fast = 0;
+    const cap = Math.min(1.5, devicePixelRatio);
+    if (this.slow > 45 && this.ratio > 0.6) { this.ratio = Math.max(0.6, this.ratio - 0.2); this.slow = 0; this.resize(); }
+    if (this.fast > 600 && this.ratio < cap) { this.ratio = Math.min(cap, this.ratio + 0.1); this.fast = 0; this.resize(); }
+  }
+
+  /* ---------- walking ---------- */
+
+  private place() {
+    if (this.hud.mode === "walk") {
+      this.camera.position.set(this.pos.x, EYE + Math.sin(this.bob * 2) * 0.014, this.pos.z);
+      this.camera.rotation.set(this.pitch, this.yaw, 0);
+    }
+    this.body.position.set(this.pos.x, 0, this.pos.z);
+    this.body.rotation.y = this.yaw;
+  }
+
+  private walk(dt: number) {
+    const k = this.keys, f = (k.has("w") || k.has("arrowup") ? 1 : 0) - (k.has("s") || k.has("arrowdown") ? 1 : 0) - this.stick.y;
+    const s = (k.has("d") || k.has("arrowright") ? 1 : 0) - (k.has("a") || k.has("arrowleft") ? 1 : 0) + this.stick.x;
+    const len = Math.hypot(f, s);
+    if (len < 0.05) return false;
+    const speed = (k.has("shift") ? 3 : 1.9) * Math.min(1, len) * dt / len;
+    const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
+    const dx = (-sin * f + cos * s) * speed, dz = (-cos * f - sin * s) * speed;
+    const free = (x: number, z: number) => x > ROOM.x0 + RADIUS && x < ROOM.x1 - RADIUS && z > ROOM.z0 + RADIUS && z < ROOM.z1 - RADIUS
+      && !this.world.solids.some((r) => x > r.x0 - RADIUS && x < r.x1 + RADIUS && z > r.z0 - RADIUS && z < r.z1 + RADIUS);
+    const from = this.pos.clone();
+    if (free(this.pos.x + dx, this.pos.z)) this.pos.x += dx;
+    if (free(this.pos.x, this.pos.z + dz)) this.pos.z += dz;
+    const went = this.pos.distanceTo(from);
+    this.bob += went * 3.4;
+    this.stepAt += went;
+    if (this.stepAt > 0.62) { this.stepAt = 0; sfx.step(); }
+    this.findAim();
+    return true;
+  }
+
+  private key(e: KeyboardEvent, down: boolean) {
+    if ((e.target as HTMLElement).tagName === "INPUT") return;
+    const k = e.key.toLowerCase();
+    if (down) this.keys.add(k); else this.keys.delete(k);
+    if (!down) return;
+    this.wake();
+    if (k === "e" || k === "enter") this.use();
+    if (this.station && (k === "escape" || k === "s" || k === "arrowdown" || k === "backspace")) this.stepBack();
+  }
+
+  /* ---------- pointing and using ---------- */
+
+  add(h: Hot) { this.hots.push(h); return h; }
+  /** Using this object walks up to the station. */
+  stand(obj: THREE.Object3D, s: Station, label: () => string | null) {
+    this.stations.set(obj, s);
+    this.add({ obj, label: () => (this.station === s ? null : label()), use: () => this.enter(s), reach: 2.6 });
+  }
+
+  private hit(ndc: THREE.Vector2 | null) {
+    this.ray.setFromCamera(ndc ?? new THREE.Vector2(0, 0), this.camera);
+    let best: Hot | null = null, bestD = Infinity;
+    for (const h of this.hots) {
+      if (h.label() === null) continue;
+      const hitAt = this.ray.intersectObject(h.obj, true)[0];
+      if (hitAt && hitAt.distance < (this.station ? 4 : h.reach ?? 2.1) && hitAt.distance < bestD) { best = h; bestD = hitAt.distance; }
+    }
+    return best;
+  }
+  private findAim(ndc: THREE.Vector2 | null = null) {
+    this.aim = this.hit(ndc);
+    this.setHud({ prompt: this.aim?.label() ?? null });
+  }
+  private ndc(e: PointerEvent) {
+    const r = this.canvas.getBoundingClientRect();
+    return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  }
+  use(ndc: THREE.Vector2 | null = null) {
+    const h = this.hit(ndc);
+    if (!h) return;
+    h.use();
+    this.wake(0.5);
+    this.findAim(ndc);
+  }
+
+  private down(e: PointerEvent) {
+    startAudio();
+    this.wake();
+    const locked = document.pointerLockElement === this.canvas;
+    if (this.hud.mode === "work") {
+      this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, kept: false };
+      this.canvas.setPointerCapture(e.pointerId);
+      this.ray.setFromCamera(this.ndc(e), this.camera);
+      this.drag.kept = !!this.station?.pointer?.("down", this.ray.ray, e);
+      return;
+    }
+    if (locked) { this.use(); return; }
+    const r = this.canvas.getBoundingClientRect();
+    if (e.pointerType === "touch" && this.stick.id < 0 && e.clientX - r.left < r.width * 0.4 && e.clientY - r.top > r.height * 0.4) {
+      this.stick = { id: e.pointerId, x: 0, y: 0, ox: e.clientX, oy: e.clientY };
+      this.canvas.setPointerCapture(e.pointerId);
+      return;
+    }
+    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, kept: false };
+    this.canvas.setPointerCapture(e.pointerId);
+  }
+
+  private move(e: PointerEvent) {
+    if (this.hud.mode === "work") {
+      this.ray.setFromCamera(this.ndc(e), this.camera);
+      if (this.drag.id === e.pointerId) this.drag.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
+      this.station?.pointer?.("move", this.ray.ray, e);
+      this.findAim(this.ndc(e));
+      this.wake();
+      return;
+    }
+    if (document.pointerLockElement === this.canvas) return this.turn(e.movementX, e.movementY, 0.0022);
+    if (e.pointerId === this.stick.id) {
+      const dx = (e.clientX - this.stick.ox) / 55, dy = (e.clientY - this.stick.oy) / 55, l = Math.max(1, Math.hypot(dx, dy));
+      this.stick.x = dx / l;
+      this.stick.y = dy / l;
+      this.wake();
+      return;
+    }
+    if (e.pointerId !== this.drag.id) { if (e.pointerType !== "touch" && this.noLock) this.findAim(this.ndc(e)); return; }
+    const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
+    this.drag.x = e.clientX;
+    this.drag.y = e.clientY;
+    this.drag.moved += Math.abs(dx) + Math.abs(dy);
+    this.turn(-dx, -dy, e.pointerType === "touch" ? 0.005 : 0.004); // dragging pulls the room, like a map
+  }
+  private turn(dx: number, dy: number, k: number) {
+    this.yaw -= dx * k;
+    this.pitch = Math.max(-1.35, Math.min(1.2, this.pitch - dy * k));
+    this.findAim();
+    this.wake();
+  }
+
+  private up(e: PointerEvent) {
+    if (e.pointerId === this.stick.id) { this.stick = { id: -1, x: 0, y: 0, ox: 0, oy: 0 }; return; }
+    if (e.pointerId !== this.drag.id) return;
+    const tap = this.drag.moved < 8 && e.type === "pointerup";
+    this.drag.id = -1;
+    if (this.hud.mode === "work") {
+      this.ray.setFromCamera(this.ndc(e), this.camera);
+      this.station?.pointer?.("up", this.ray.ray, e);
+      if (tap && !this.drag.kept) this.use(this.ndc(e));
+      return;
+    }
+    if (!tap) return;
+    if (!this.noLock && e.pointerType !== "touch") { this.lock(); return; } // the first click takes the view; later ones use things
+    this.use(this.ndc(e));
+  }
+  lock() {
+    if (this.noLock || this.hud.mode !== "walk") return;
+    try {
+      const p = this.canvas.requestPointerLock() as unknown as Promise<void> | undefined;
+      p?.catch?.(() => { this.noLock = true; this.setHud({ touch: true }); });
+    } catch { this.noLock = true; }
+  }
+
+  /* ---------- standing at a station ---------- */
+
+  enter(s: Station) {
+    if (this.station === s) return;
+    if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+    if (!this.station) this.walkPose = { pos: this.camera.position.clone(), yaw: this.yaw, pitch: this.pitch };
+    this.station?.leave?.();
+    this.station = s;
+    this.keys.clear();
+    this.setHud({ mode: "work", station: s.name, hint: s.hint?.() ?? null, prompt: null, actions: [], meter: null });
+    const from = this.camera.position.clone(), q0 = this.camera.quaternion.clone();
+    const q1 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(s.eye, s.look, new THREE.Vector3(0, 1, 0)));
+    this.tween(0.75, (k) => {
+      this.camera.position.lerpVectors(from, s.eye, ease(k));
+      this.camera.quaternion.slerpQuaternions(q0, q1, ease(k));
+    });
+    s.enter?.();
+  }
+  stepBack() {
+    const s = this.station;
+    if (!s) return;
+    s.leave?.();
+    this.station = null;
+    const from = this.camera.position.clone(), q0 = this.camera.quaternion.clone(), w = this.walkPose;
+    // step back to where you stood, still looking at the work
+    const to = new THREE.Vector3(this.pos.x, EYE, this.pos.z), look = new THREE.Euler(Math.max(-0.5, w.pitch - 0.25), w.yaw, 0, "YXZ");
+    const q1 = new THREE.Quaternion().setFromEuler(look);
+    this.tween(0.55, (k) => {
+      this.camera.position.lerpVectors(from, to, ease(k));
+      this.camera.quaternion.slerpQuaternions(q0, q1, ease(k));
+    }, () => {
+      this.yaw = look.y;
+      this.pitch = look.x;
+      this.setHud({ mode: "walk", station: null, hint: null, actions: [], meter: null });
+      this.findAim();
+    });
+  }
+  /** Where the feet go for a station, so stepping back is a step and not a flight. */
+  feet(x: number, z: number, yaw: number) { this.pos.set(x, 0, z); this.yaw = yaw; }
+
+  /** Moves a thing into another's keeping (the hand, a tray, the line) without a jump. */
+  give(obj: THREE.Object3D, parent: THREE.Object3D, pos: THREE.Vector3, rot: THREE.Euler, scale = 1, dur = 0.5, done?: () => void) {
+    parent.attach(obj);
+    const p0 = obj.position.clone(), q0 = obj.quaternion.clone(), s0 = obj.scale.x, q1 = new THREE.Quaternion().setFromEuler(rot);
+    this.tween(dur, (k) => {
+      const e = ease(k);
+      obj.position.lerpVectors(p0, pos, e);
+      obj.position.y += Math.sin(k * Math.PI) * 0.06 * Math.min(1, p0.distanceTo(pos)); // lifted, not slid
+      obj.quaternion.slerpQuaternions(q0, q1, e);
+      obj.scale.setScalar(s0 + (scale - s0) * e);
+    }, done);
+  }
+  /** In the corner of the view, as if held out in front. */
+  carry(obj: THREE.Object3D, done?: () => void) {
+    this.give(obj, this.hand, new THREE.Vector3(0.2, -0.2, -0.5), new THREE.Euler(-1.05, -0.25, 0.08), 0.62, 0.5, done);
+  }
+
+  /** The clock runs ahead. Used wherever the real thing is: wait. */
+  later(minutes: number, text: string, each: (k: number) => void, done: () => void) {
+    const { minute, hour } = this.world.clock, m0 = minute.rotation.z, h0 = hour.rotation.z;
+    this.setHud({ later: text });
+    let ticked = 0;
+    this.tween(Math.min(4.5, 2 + minutes / 60), (k) => {
+      minute.rotation.z = m0 - ease(k) * (minutes / 60) * Math.PI * 2;
+      hour.rotation.z = h0 - ease(k) * (minutes / 720) * Math.PI * 2;
+      if (k * 14 > ticked) { ticked++; sfx.tick(); }
+      each(ease(k));
+    }, () => { this.setHud({ later: null }); done(); });
+  }
+
+  setHud(patch: Partial<Hud>) {
+    let changed = false;
+    for (const k of Object.keys(patch) as (keyof Hud)[]) if (this.hud[k] !== patch[k]) { changed = true; break; }
+    if (!changed) return;
+    this.hud = { ...this.hud, ...patch };
+    this.onHud(this.hud);
+  }
+  refreshHint() { if (this.station) this.setHud({ hint: this.station.hint?.() ?? null }); this.findAim(); this.wake(); }
+}

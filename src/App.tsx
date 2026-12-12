@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import FilmEditor from "./film/FilmEditor";
 import { loadProject, type Project } from "./projects/store";
+
+const Studio = lazy(() => import("./studio/Studio")); // its own download: the editor never pays for it
 
 // Tiny hash router: GitHub Pages serves one static file, so routes live in the hash.
 // Every navigation gets its own number, so "New" starts a fresh editor even from the same route.
@@ -38,6 +40,8 @@ function SavedFilm({ id }: { id: string }) {
 
 export default function App() {
   const { path, n } = useRoute();
+  const studio = path.match(/^\/studio(?:\/([\w-]+))?$/);
+  if (studio) return <Suspense fallback={null}><Studio key={n} projectId={studio[1]} /></Suspense>;
   const id = path.match(/^\/film\/([\w-]+)$/)?.[1];
   if (id) return <SavedFilm key={n} id={id} />;
   return <FilmEditor key={n} />;

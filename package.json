@@ -12,12 +12,14 @@
   },
   "dependencies": {
     "@fontsource-variable/shantell-sans": "^5.3.1",
+    "@types/three": "^0.187.0",
     "konva": "^10.14.0",
     "libheif-js": "^1.23.7",
     "onnxruntime-web": "^1.31.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-konva": "^19.3.2"
+    "react-konva": "^19.3.2",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

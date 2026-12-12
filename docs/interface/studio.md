@@ -1,22 +1,46 @@
-# Virtual studio (proposal, not approved yet)
+# Virtual studio
 
-Printmaking becomes a studio you walk through. The image editor is one of its stations.
-Reference: [pet-the-cat](https://pet-the-cat.pages.dev/). Borrow: one scene fills the screen, the hand is the cursor, the material answers the gesture, almost no text, sound is optional. Avoid: nothing to make or keep at the end.
+Printmaking becomes a studio you walk through in first person. The image editor is one of its stations: the film
+you design there is the film you print with here. Branch `studio`; route `#/studio` (or `#/studio/<project id>`).
 
-## Stations (cyanotype first)
-| Station | Gesture | What answers | Sound |
-|---|---|---|---|
-| Design table | the current editor | film comes out | |
-| Darkroom: coat | drag a wide brush over the paper | yellow-green solution, streaks and bare spots where the brush went or missed | brush on paper |
-| Darkroom: dry | hang it on the line | wet shine fades | quiet room |
-| Window: expose | lay the film on the paper, move it into the sun, decide when to stop | uncovered paper turns from yellow-green to gray-blue | birds, outside |
-| Sink: wash | move the paper in the tray | yellow runs into the water, white and blue appear | running water, splashes that follow the hand |
-| Line: dry | hang it up | blue deepens | drips |
+Reference: [pet-the-cat](https://pet-the-cat.pages.dev/). Borrow: one scene fills the screen, the material answers
+the gesture, almost no text, sound. Add: a first-person room, and a print at the end that shows how you worked.
 
-The result keeps what was done: brush edge, exposure time, how well it was washed. It can be saved as a picture.
+## What real printmakers do (research, 2026-12-11)
 
-## Performance
-- The studio is a separate chunk. Opening the editor downloads none of it.
-- One station is alive at a time; the others are freed.
-- Coating, exposure and washing are small maps (about 512 px) on the GPU; the film's own picture stays sharp on top.
-- Nothing is drawn while nothing moves. Sounds load on the first touch, and start muted.
+### Cyanotype
+| Step | Real practice | In the studio |
+|---|---|---|
+| Mix | Equal parts A (ferric ammonium citrate, ~25 g/100 ml, green) and B (potassium ferricyanide, ~10 g/100 ml, orange-red), under dim tungsten light, gloves and apron | pour A, pour B into the cup |
+| Coat | hake or foam brush, quick even strokes, paper taped down; the solution is yellow-green | drag the brush; it runs dry and streaks, dip again |
+| Dry | flat or hanging in the dark, 30-60 min (a hair dryer shortens it) | drying drawer, clock runs 40 min in seconds |
+| Expose | contact frame: paper, negative, glass. Sun 5-20 min, UV unit 3-7 min. Judged by color: yellow-green → green → blue-gray → bronzed slate when done | open the blind, 1 s = 1 min, watch the margin |
+| Wash | running water about 5 min, until no yellow runs off. Too long erodes the image | tray under the tap; move the water over the print |
+| Oxidize | deepens over 24 h while drying; a dip in 3% hydrogen peroxide does it at once | optional peroxide tray |
+| Dry | on a line | clips, drips, next day |
+
+### Screen print
+| Step | Real practice | In the studio |
+|---|---|---|
+| Coat the screen | degreased mesh; photo emulsion drawn up both sides with a scoop coater, under yellow safelight | one pull up each side |
+| Dry | flat in the dark, 1 h or more (cabinet: ~30 min) | cabinet, clock |
+| Expose | film positive against the mesh, UV unit, start around 5 min (step test) | lid down, timer |
+| Wash out | unexposed emulsion stays water-soluble: wet both sides, then spray until the image opens | spray hose at the sink |
+| Print | hinge clamps, small off-contact gap; flood stroke to fill the mesh, then one firm print stroke with the squeegee at 60-75° | pour ink, flood, pull |
+| Rack | prints dry on a rack; wash the screen before the ink dries in it | rack |
+
+## How it is built
+- `src/studio/`, its own chunk: the editor downloads none of it. three.js, WebGL2. No model or sound files: geometry,
+  textures and sound are made in code.
+- One state map per sheet (RGBA, 512 px): coat, wetness, light dose, unwashed stain. Brush, sun and water write into
+  it on the GPU; one function turns it into the color seen on the table, under water and on the line.
+- Rendering stops when nothing moves. Resolution follows the frame time. Shadows are drawn once.
+- Walk: click to look around (pointer lock), WASD or arrows, click or E to use. Touch: left thumb walks, right thumb
+  looks, tap to use. At a station the view settles over the work and the pointer becomes the tool.
+
+## Progress
+(kept up to date while building)
+- 2026-12-11: room, walking, apron, HUD. Cyanotype works end to end: print film, mix, coat (brush runs dry), dry in the
+  drawers, contact frame and blind, wash tray with tap, peroxide, line, saved picture. Checked by `demos/studio-walk.ts`,
+  which plays the whole process and saves a picture of each step.
+- Next: screen print stations, water and brush polish, touch test, slow-computer test.
