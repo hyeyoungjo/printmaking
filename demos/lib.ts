@@ -239,7 +239,7 @@ export async function record(name: string, script: (d: Demo) => Promise<void>,
   mkdirSync(OUT, { recursive: true });
   const tmp = join(OUT, `.raw-${name}`);
   rmSync(tmp, { recursive: true, force: true });
-  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: process.env.DEMO_GPU ? ['--enable-gpu', '--use-angle=metal'] : [] }); // 3D needs the graphics card
   const context = await browser.newContext(storyboard ? { viewport: SIZE, acceptDownloads: true }
     : { viewport: SIZE, recordVideo: { dir: tmp, size: SIZE }, acceptDownloads: true });
   await context.addInitScript(overlay(band, top));
