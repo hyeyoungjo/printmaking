@@ -22,7 +22,7 @@ function spot(parent: THREE.Object3D, x: number, y: number, z: number, yaw = 0) 
   return flat;
 }
 
-export function setupCyanotype(game: Game, films: Films, worn: () => boolean, pocket: Pocket, rack: Rack) {
+export function setupCyanotype(game: Game, films: Films, pocket: Pocket, rack: Rack) {
   const { scene, mats } = game.world, r = game.renderer;
   const filmTex = new THREE.CanvasTexture(films.film);
   const q = {
@@ -31,7 +31,6 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
     hung: [] as Sheet[],
   };
   const goal = (objective: string, step: number) => game.setHud({ objective, progress: { ...game.hud.progress, cyano: step } });
-  const need = (text: string | null) => (text === null ? null : worn() ? text : "Apron and gloves first");
   const items = pocket.show;
 
   /* ---------- the desk: the design, and the printer that puts it on film ---------- */
@@ -68,10 +67,9 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
     let state: "idle" | "printing" | "ready" | "taken" = "idle";
     game.add({
       obj: printer, reach: 2.3,
-      label: () => need(state === "idle" ? "Print the film" : state === "ready" ? "Take the film" : null),
+      label: () => (state === "idle" ? "Print the film" : state === "ready" ? "Take the film" : null),
       use: () => {
-        if (!worn()) return;
-        if (state === "idle") {
+          if (state === "idle") {
           state = "printing";
           sheetFilm.visible = true;
           sheetFilm.position.set(0, -0.2, 0);
@@ -140,7 +138,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
   stream.visible = stream.castShadow = false;
   scene.add(stream);
   const pour = (b: THREE.Group, which: "a" | "b", color: string) => {
-    if (mix[which] || mix.busy || !worn()) return;
+    if (mix[which] || mix.busy) return;
     mix.busy = true;
     const home = b.position.clone(), over = v3(cupAt.x - 0.075, TABLE_H + 0.12, cupAt.z), from = mix.level;
     (stream.material as THREE.MeshStandardMaterial).color.set(color);
@@ -254,7 +252,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
       goal("Let it dry in the dark: the flat drawers", 2);
     },
   };
-  game.stand(board, coat, () => need(q.where === "table" ? "Coat the paper" : null));
+  game.stand(board, coat, () => (q.where === "table" ? "Coat the paper" : null));
   game.add({ obj: brush, label: () => (atCoat() && !br.held && q.where === "table" ? "Pick up the brush" : null), use: () => { br.held = true; lean.rotation.x = 0.62; sfx.set(); game.refreshHint(); } });
   game.ticks.push((dt) => {
     let active = false;
@@ -360,7 +358,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
         beam();
       }, () => { f.moving = false; game.refreshHint(); blindAction(); });
     };
-    game.add({ obj: cord, reach: 2.6, label: () => need(f.blind > 0.5 ? "Lower the blind" : "Raise the blind"), use: () => worn() && setBlind(f.blind < 0.5) });
+    game.add({ obj: cord, reach: 2.6, label: () => (f.blind > 0.5 ? "Lower the blind" : "Raise the blind"), use: () => setBlind(f.blind < 0.5) });
     const frame: Station = {
       name: "frame", width: 0.62, eye: v3(at0.x - 0.5, 1.4, at0.z), look: v3(at0.x - 0.02, TABLE_H, at0.z),
       hint: () => (q.where !== "frame" ? "The contact frame: paper, film, glass." : f.minutes === 0 && !f.film ? "Lay your film on the paper."
@@ -379,7 +377,7 @@ export function setupCyanotype(game: Game, films: Films, worn: () => boolean, po
         }
       },
     };
-    game.stand(base, frame, () => need(q.where === "hand" && q.sheet.stage === "dry" ? "Put the paper in the contact frame" : q.where === "frame" ? "Go to the contact frame" : null));
+    game.stand(base, frame, () => (q.where === "hand" && q.sheet.stage === "dry" ? "Put the paper in the contact frame" : q.where === "frame" ? "Go to the contact frame" : null));
     const stepLabel = () => {
       if (game.station !== frame || q.where !== "frame" || f.moving) return null;
       if (f.minutes === 0 && !f.film) return pocket.film ? "Lay the film on the paper" : "You need your film: print it at the desk";
@@ -556,7 +554,7 @@ void main() {
       if (q.where === "tray") acts();
       game.refreshHint();
     };
-    game.add({ obj: lever, reach: 2.4, label: () => need(s.tap ? "Turn the water off" : "Turn the water on"), use: () => worn() && setTap(!s.tap) });
+    game.add({ obj: lever, reach: 2.4, label: () => (s.tap ? "Turn the water off" : "Turn the water on"), use: () => setTap(!s.tap) });
     const wide = () => game.lean(sink.eye, sink.look), close = () => game.lean(v3(cx, waterY + 0.5, cz + 0.2), v3(cx, waterY, cz - 0.045));
     const acts = () => game.setHud({
       actions: game.station === sink && q.where === "tray" ? [...(s.tap ? [] : [{ id: "tap", label: "Turn the water on" }]), { id: "lift", label: "Lift the print out" }] : [],
@@ -622,7 +620,7 @@ void main() {
         game.refreshHint();
       },
     };
-    game.stand(trayA, sink, () => need(q.where === "hand" && q.sheet.stage === "exposed" ? "Put the print in the wash tray" : q.where === "tray" || q.where === "held" ? "Go to the sink" : null));
+    game.stand(trayA, sink, () => (q.where === "hand" && q.sheet.stage === "exposed" ? "Put the print in the wash tray" : q.where === "tray" || q.where === "held" ? "Go to the sink" : null));
     game.add({
       obj: trayB, label: () => (game.station === sink && q.where === "held" && !s.busy && q.sheet.look.ox.value < 0.5 ? "Dip it in peroxide" : null),
       use: () => {

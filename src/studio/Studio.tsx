@@ -14,7 +14,6 @@ export default function Studio({ projectId }: { projectId?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const game = useRef<Game | null>(null);
   const [hud, setHud] = useState<Hud | null>(null);
-  const [entered, setEntered] = useState(false);
   const [muted, setMute] = useState(isMuted());
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
@@ -37,12 +36,10 @@ export default function Studio({ projectId }: { projectId?: string }) {
     return () => { g.dispose(); stopAudio(); game.current = null; };
   }, [projectId]);
 
-  const enter = () => {
+  // Browsers only let sound start from a click, so the first one anywhere does it.
+  const wake = () => {
     startAudio();
     hiss("room", 0.014, 160, 0.4, "lowpass"); // a room is never silent
-    setEntered(true);
-    game.current?.lock();
-    game.current?.wake(1);
   };
   const back = projectId ? `#/film/${projectId}` : "#/film";
 
@@ -57,9 +54,9 @@ export default function Studio({ projectId }: { projectId?: string }) {
   }
   const walk = hud?.mode === "walk";
   return (
-    <div className="studio">
+    <div className="studio" onPointerDown={wake}>
       <canvas ref={canvas} />
-      {hud && entered && (
+      {hud && ready && (
         <>
           <div className="st-top">
             {hud.objective && <p className="st-goal">{hud.objective}</p>}
@@ -110,23 +107,7 @@ export default function Studio({ projectId }: { projectId?: string }) {
           )}
         </>
       )}
-      {!entered && (
-        <div className="st-door">
-          <div className="dialog">
-            <h1>The studio</h1>
-            <p>Walk in, put on an apron, and print your film by hand. A cyanotype: coat the paper, let the sun expose it, wash it in the sink. A screen print: coat the mesh, wash the picture open, pull the ink.</p>
-            <ul>
-              <li><b>Look</b> move the mouse, or drag on a phone</li>
-              <li><b>Walk</b> W A S D or the arrow keys; left thumb on a phone</li>
-              <li><b>Use</b> click, or tap</li>
-            </ul>
-            <div className="btn-row end">
-              <a className="btn" href={back}>Back to the image editor</a>
-              <button className="btn primary" disabled={!ready} onClick={enter}>{ready ? "Walk in" : "Getting your film ready"}</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {!ready && <p className="st-later">Getting your film ready</p>}
     </div>
   );
 }

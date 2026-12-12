@@ -7,7 +7,7 @@ const context = await b.newContext({ viewport: { width: 1280, height: 760 }, dev
 const p = await context.newPage();
 p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log('LOG', m.text().slice(0, 400)));
 await p.goto('http://localhost:5179/#/studio');
-await p.getByRole('button', { name: 'Walk in' }).click({ timeout: 20000 });
+await p.locator('.st-goal').waitFor({ timeout: 20000 });
 let n = 0;
 const shot = async (name: string) => { await p.waitForTimeout(120); await p.screenshot({ path: `${O}${String(n++).padStart(2, '0')}-${name}.png` }); if (name === process.env.UNTIL) { await b.close(); process.exit(0); } };
 const wait = (ms: number) => p.waitForTimeout(ms);
@@ -18,7 +18,6 @@ const line = (a: [number, number, number], c: [number, number, number], k = 24) 
 const hud = () => p.evaluate(`JSON.stringify((({ objective, hint, prompt, actions, meter, items }) => ({ objective, hint, actions, meter, items }))(window.__studio.hud))`);
 const action = (id: string) => p.evaluate(`window.__studio.station.action(${JSON.stringify(id)})`);
 
-await act('apron'); await wait(1200); await act('gloves'); await wait(500);
 await act('Print the film'); await wait(3200); await act('Take the film'); await wait(900); console.log(await hud());
 await act('Coat the paper'); await wait(1100); await shot('coat-start');
 await act('Pour in A'); await wait(2700); await act('Pour in B'); await wait(2700); await shot('mixed');

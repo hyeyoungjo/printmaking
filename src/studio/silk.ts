@@ -21,13 +21,12 @@ function flat(parent: THREE.Object3D, x: number, y: number, z: number, yaw = 0) 
   return lie;
 }
 
-export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, pocket: Pocket, rack: Rack) {
+export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack: Rack) {
   const { scene, mats } = game.world, r = game.renderer, { W, H } = Screen;
   const filmTex = new THREE.CanvasTexture(films.film);
   const screen = new Screen(r, films.aspect, mats.steel);
   const q = { where: "stand" as "stand" | "hand" | "drawer" | "unit" | "sink" | "press" };
   const goal = (objective: string, step: number) => game.setHud({ objective, progress: { ...game.hud.progress, silk: step } });
-  const need = (text: string | null) => (text === null ? null : worn() ? text : "Apron and gloves first");
   const inHand = (stage: Screen["stage"]) => q.where === "hand" && screen.stage === stage;
   const carry = (done?: () => void) => { q.where = "hand"; game.give(screen.group, game.hand, v3(0.27, -0.27, -0.62), new THREE.Euler(-1.1, -0.3, 0.1), 0.5, 0.55, done); };
 
@@ -88,7 +87,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
         goal("Dry the screen flat, in the dark drawers", 2);
       },
     };
-    game.stand(screen.group, stand, () => need(q.where === "stand" && (screen.stage === "bare" || screen.stage === "coated") ? "Coat the screen with emulsion" : null));
+    game.stand(screen.group, stand, () => (q.where === "stand" && (screen.stage === "bare" || screen.stage === "coated") ? "Coat the screen with emulsion" : null));
     game.add({ obj: coater, label: () => (game.station === stand && !c.held && q.where === "stand" ? "Pick up the scoop coater" : null), use: () => { c.held = true; sfx.set(); game.refreshHint(); } });
     game.ticks.push((dt) => {
       if (!c.held) return false;
@@ -178,7 +177,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
         if (inHand("dry")) { q.where = "unit"; u.minutes = 0; game.give(screen.group, screenSpot, v3(0, 0, 0.1), FLAT, 1, 0.5); }
       },
     };
-    game.stand(body, light, () => need(inHand("dry") ? "Put the screen on the light table" : q.where === "unit" ? "Go to the light table" : null));
+    game.stand(body, light, () => (inHand("dry") ? "Put the screen on the light table" : q.where === "unit" ? "Go to the light table" : null));
     const step = () => {
       if (game.station !== light || q.where !== "unit" || u.moving) return null;
       if (u.minutes === 0 && !u.film) return pocket.film ? "Lay the film on the glass" : "You need your film: print it at the desk";
@@ -215,10 +214,9 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
       },
     });
     game.add({
-      obj: knob, label: () => (q.where === "unit" && u.closed ? need(u.on ? "Switch the light off" : "Switch on the light") : null),
+      obj: knob, label: () => (q.where === "unit" && u.closed ? (u.on ? "Switch the light off" : "Switch on the light") : null),
       use: () => {
-        if (!worn()) return;
-        u.on = !u.on;
+          u.on = !u.on;
         sfx.set();
         rim.visible = u.on;
         lamp.intensity = u.on ? 2.2 : 0;
@@ -298,7 +296,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
         });
       },
     };
-    game.stand(back, sink, () => need(inHand("exposed") ? "Stand the screen in the sink" : q.where === "sink" ? "Go to the washout" : null));
+    game.stand(back, sink, () => (inHand("exposed") ? "Stand the screen in the sink" : q.where === "sink" ? "Go to the washout" : null));
     game.ticks.push((dt) => {
       drops.visible = w.spraying;
       hiss("spray", w.spraying ? 0.13 : 0, 5200, 0.4, "highpass");
@@ -410,7 +408,7 @@ export function setupScreenPrint(game: Game, films: Films, worn: () => boolean, 
       },
       action: (id) => { if (id === "rest") { p.held = p.pressing = false; rest(); actions(); game.refreshHint(); } },
     };
-    game.stand(bar, press, () => need(inHand("ready") ? "Clamp the screen in the press" : q.where === "press" ? "Go to the press" : null));
+    game.stand(bar, press, () => (inHand("ready") ? "Clamp the screen in the press" : q.where === "press" ? "Go to the press" : null));
     game.add({
       obj: screen.group, label: () => (game.station === press && q.where === "press" && !p.moving && !p.pressing ? (p.down ? "Lift the screen" : "Lower the screen") : null),
       use: () => swing(!p.down),
