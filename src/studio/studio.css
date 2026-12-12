@@ -41,3 +41,18 @@
 .st-swish i { position: absolute; left: 20px; right: 20px; top: 12px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .85); box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .35); }
 .st-swish svg { position: absolute; left: 0; top: 8px; width: 52px; fill: #fff; stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .4)); animation: st-swish 1.3s ease-in-out infinite alternate; }
 @keyframes st-swish { to { transform: translateX(208px); } }
+
+/* the map: small, in the corner, only once a process has been chosen */
+.st-map { position: absolute; left: 12px; top: 12px; width: min(230px, 34vw); background: rgba(255, 255, 255, 0.9); border: 1.5px solid #1f2326; border-radius: 10px; padding: 6px; pointer-events: auto; }
+.st-map .room { fill: #f6f4ee; stroke: #1f2326; stroke-width: 0.09; }
+.st-map .dark { fill: #6b2a22; opacity: 0.55; }
+.st-map .door { stroke: #f2b51d; stroke-width: 0.16; stroke-dasharray: 0.2 0.12; }
+.st-map .item { fill: #d9d5cc; cursor: pointer; }
+.st-map .item:hover { fill: #b9c6d6; }
+.st-map .item.next { fill: #1d5fa8; }
+.st-map .mark circle { fill: none; stroke: #1d5fa8; stroke-width: 0.12; animation: st-ping 1.4s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.st-map .me path { fill: #d8432b; stroke: #fff; stroke-width: 0.05; }
+@keyframes st-ping { from { transform: scale(0.45); opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .st-map .mark circle { animation: none; } }
+.st-pick { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; color: inherit; }
+.st-pick.on { color: #1d5fa8; }

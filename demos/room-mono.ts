@@ -28,6 +28,9 @@ const tear = async () => {
 };
 /** A point of the plate (x right, z toward you, from its middle), as a point of the room. */
 const on = (kind: string, x: number, z: number) => p.evaluate(`(() => { const d = __studio.scene.userData[${JSON.stringify(kind)}], v = d.P.clone(); v.x += ${x}; v.y += d.thick + 0.002; v.z += ${z}; d.G.localToWorld(v); return [v.x, v.y, v.z]; })()`) as Promise<P3>;
+const onSlab = (kind: string, x: number, z: number) => p.evaluate(`(() => { const d = __studio.scene.userData[${JSON.stringify(kind)}], v = d.S.clone(); v.x += ${x}; v.y += d.thick + 0.002; v.z += ${z}; d.G.localToWorld(v); return [v.x, v.y, v.z]; })()`) as Promise<P3>;
+/** Rolls the ink out on the slab: back and forth across it, several times over. */
+const rollOut = async (kind: string, times = 3) => { for (let t = 0; t < times; t++) for (let r = 0; r < 4; r++) { const z = -0.1 + 0.2 * r / 3, a = await onSlab(kind, -0.15, z), c = await onSlab(kind, 0.15, z); await ptr('down', a); for (const q of [...line(a, c, 12), ...line(c, a, 12)]) { await ptr('move', q); await wait(10); } await ptr('up', a); } };
 const sweep = async (kind: string, rows: number, wide: number, deep: number) => { for (let r = 0; r < rows; r++) { const z = -deep / 2 + deep * r / (rows - 1), a = await on(kind, -wide / 2, z), c = await on(kind, wide / 2, z); await ptr('down', a); for (const q of line(a, c, 14)) { await ptr('move', q); await wait(14); } await ptr('up', c); } };
 const dims = async (kind: string) => p.evaluate(`(({ pw, ph }) => ({ pw, ph }))(__studio.scene.userData[${JSON.stringify(kind)}])`) as Promise<{ pw: number; ph: number }>;
 
@@ -36,12 +39,14 @@ await tear();
 await at(5.3, 3.5, Math.PI, -0.5); await wait(600); await shot('plexi-table');
 await act('by the plexiglass plate'); await wait(1300); await shot('plexi-start'); console.log(await hud());
 let d = await dims('plexi');
-await nth('Roll out this ink', 6); await wait(500); await sweep('plexi', 4, d.pw, d.ph * 0.8); await shot('plexi-rolled');
-await nth('Roll out this ink', 6); await wait(300); await sweep('plexi', 4, d.pw, d.ph * 0.8); console.log(await hud());
+await nth('on the slab', 6); await nth('on the slab', 6); await nth('on the slab', 1); await wait(400); await shot('dabs'); await rollOut('plexi', 1); await shot('rolling-out'); await rollOut('plexi', 3); await shot('rolled-out'); console.log(await hud());
+await sweep('plexi', 4, d.pw, d.ph * 0.8); await rollOut('plexi', 1); await sweep('plexi', 4, d.pw, d.ph * 0.8); await shot('plexi-rolled'); console.log(await hud());
 await act('Lay the fern'); await act('Lay the ginkgo'); await act('Lay the lace'); await wait(500); await shot('plexi-things');
+await action('mist'); await wait(900); await shot('misting'); await wait(700); await action('blot'); await wait(1400); console.log(await hud());
 await action('press'); await wait(5200); await shot('on-the-bed'); console.log(await hud());
 await act('Turn the wheel'); await wait(3600); await shot('through'); await wait(5200); await shot('felts-back'); console.log(await hud());
 await action('peel'); await wait(3400); await shot('plexi-print'); console.log(await hud());
+await shot('ghost'); await action('wipe'); await wait(500); await shot('wiping'); await wait(700);
 await action('take'); await wait(1500); await at(3.0, 6.6, Math.PI, -0.45); await wait(500); await act('drying rack'); await wait(1500); await shot('plexi-finished');
 let pic = await p.evaluate(`__studio.hud.finished`); if (pic) (await import('node:fs')).writeFileSync(O + 'plexi.jpg', Buffer.from(String(pic).split(',')[1], 'base64')); else console.log('NO PLEXI PRINT');
 await p.evaluate(`__studio.setHud({ finished: null })`);
@@ -51,8 +56,8 @@ await tear();
 await at(7.1, 7.1, 0, -0.5); await wait(600); await shot('gel-table');
 await act('by the gel plate'); await wait(1300); console.log(await hud());
 d = await dims('gel');
-await nth('Roll out this ink', 3); await wait(500); await sweep('gel', 4, d.pw, d.ph * 0.8); await nth('Roll out this ink', 3); await wait(300); await sweep('gel', 4, d.pw, d.ph * 0.8);
-await nth('Roll out this ink', 0); await wait(300); await sweep('gel', 2, d.pw * 0.5, d.ph * 0.3); await shot('gel-rolled');
+await nth('on the slab', 3); await nth('on the slab', 3); await rollOut('gel', 3); await sweep('gel', 4, d.pw, d.ph * 0.8); await rollOut('gel', 1); await sweep('gel', 4, d.pw, d.ph * 0.8);
+await nth('on the slab', 0); await nth('on the slab', 0); await rollOut('gel', 2); await sweep('gel', 2, d.pw * 0.6, d.ph * 0.4); await shot('gel-rolled');
 await act('Lay the magazine page'); await act('Lay the maple'); await wait(500); await shot('gel-things'); console.log(await hud());
 await action('paper'); await wait(1300); await shot('gel-paper-on');
 await sweep('gel', 7, d.pw, d.ph * 0.95); await shot('gel-rubbed'); console.log(await hud());

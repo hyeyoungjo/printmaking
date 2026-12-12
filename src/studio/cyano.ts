@@ -186,7 +186,7 @@ export function setupCyanotype(game: Game, films: Films, pocket: Pocket, rack: R
   const pour = (b: THREE.Group, which: "a" | "b", color: string) => {
     if (mix[which] || mix.busy) return;
     mix.busy = true;
-    const home = b.position.clone(), over = v3(cupAt.x - 0.075, TABLE_H + 0.12, cupAt.z), from = mix.level;
+    const home = b.position.clone(), over = v3(cupAt.x - 0.167, TABLE_H + 0.14, cupAt.z), from = mix.level; // tipped over, the mouth comes just inside the rim of the cup
     (stream.material as THREE.MeshStandardMaterial).color.set(color);
     game.tween(0.5, (k) => { b.position.lerpVectors(home, over, k); b.position.y += Math.sin(k * Math.PI) * 0.05; }, () => {
       sfx.pour(1.1);
@@ -195,9 +195,9 @@ export function setupCyanotype(game: Game, films: Films, pocket: Pocket, rack: R
         const on = k > 0.15 && k < 0.85;
         stream.visible = on;
         if (on) {
-          const topY = TABLE_H + 0.2, botY = TABLE_H + 0.006 + mix.level;
+          const topY = TABLE_H + 0.11, botY = TABLE_H + 0.006 + mix.level;
           stream.scale.set(1 + Math.sin(k * 60) * 0.2, topY - botY, 1);
-          stream.position.set(cupAt.x - 0.012, (topY + botY) / 2, cupAt.z);
+          stream.position.set(cupAt.x - 0.008, (topY + botY) / 2, cupAt.z);
           mix.level = from + 0.019 * ((k - 0.15) / 0.7);
           fill(mix.level);
         }
@@ -259,7 +259,7 @@ export function setupCyanotype(game: Game, films: Films, pocket: Pocket, rack: R
       lean.rotation.x = 0.15;
     }, () => { br.dipping = false; br.load = 1; lean.rotation.x = 0.62; tint(); fill(mix.level = Math.max(0.008, mix.level - 0.003)); game.refreshHint(); });
   };
-  const actions = () => game.setHud({ actions: atCoat() && q.sheet.stage === "coated" && q.where === "table" ? [{ id: "dry", label: say("Carry it to the drawers to dry") }, ...(opts.ownPaper ? [] : [{ id: "fresh", label: "Start over on fresh paper" }])] : [] });
+  const actions = () => game.setHud({ actions: [...(atCoat() && br.held ? [{ id: "rest", label: "Put the brush down" }] : []), ...(atCoat() && q.sheet.stage === "coated" && q.where === "table" ? [{ id: "dry", label: say("Carry it to the drawers to dry") }, ...(opts.ownPaper ? [] : [{ id: "fresh", label: "Start over on fresh paper" }])] : [])] });
   const coat: Station = {
     name: "coat", width: 1.12, eye: v3(tableAt.x + 0.06, 1.36, tableAt.z + 0.4), look: v3(tableAt.x + 0.06, TABLE_H, tableAt.z + 0.0),
     hint: () => (q.where !== "table" ? "Fresh paper goes here." : !(mix.a && mix.b) ? "Pour bottle A and bottle B into the cup: equal parts." : !br.held ? "Pick up the brush."
@@ -302,6 +302,7 @@ export function setupCyanotype(game: Game, films: Films, pocket: Pocket, rack: R
     },
     action: (id) => {
       if (id === "fresh" && q.where === "table") { const old = q.sheet; old.mesh.removeFromParent(); old.dispose(); sfx.paper(); newSheet(); actions(); return; }
+      if (id === "rest") { br.held = br.down = false; rest(); hiss("brush", 0); actions(); game.refreshHint(); return; }
       if (id !== "dry" || q.where !== "table") return;
       br.held = br.down = false;
       rest();
@@ -314,8 +315,8 @@ export function setupCyanotype(game: Game, films: Films, pocket: Pocket, rack: R
     },
   };
   Z.stand(game, board, coat, () => (q.where === "table" ? "Coat the paper" : q.where === "hand" && q.sheet.stage === "blank" ? "Lay the paper down to coat it" : null));
-  for (const [obj, kind, name] of [[hakeStand, "hake", "Pick up the hake brush"], [foamStand, "foam", "Pick up the foam brush"]] as const) game.add({ obj, label: () => (atCoat() && !br.held && q.where === "table" && obj.visible ? name : null), use: () => { rest(); choose(kind); rest(); br.held = true; lean.rotation.x = 0.62; sfx.set(); game.refreshHint(); } });
-  game.add({ obj: brush, label: () => (atCoat() && !br.held && q.where === "table" ? "Pick up the brush" : null), use: () => { br.held = true; lean.rotation.x = 0.62; sfx.set(); game.refreshHint(); } });
+  for (const [obj, kind, name] of [[hakeStand, "hake", "Pick up the hake brush"], [foamStand, "foam", "Pick up the foam brush"]] as const) game.add({ obj, label: () => (atCoat() && !br.held && q.where === "table" && obj.visible ? name : null), use: () => { rest(); choose(kind); rest(); br.held = true; lean.rotation.x = 0.62; sfx.set(); actions(); game.refreshHint(); } });
+  game.add({ obj: brush, label: () => (atCoat() && !br.held && q.where === "table" ? "Pick up the brush" : null), use: () => { br.held = true; lean.rotation.x = 0.62; sfx.set(); actions(); game.refreshHint(); } });
   game.ticks.push((dt) => {
     let active = false;
     if (br.held && !br.dipping) {
@@ -399,6 +400,7 @@ export function setupCyanotype(game: Game, films: Films, pocket: Pocket, rack: R
     cord.add(box(0.07, 0.95, 0.07, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }), 0, -0.02, 0, false));
     cord.position.set(ROOM.x1 - 0.06, 1.72, 0.47);
     Z.add(cord);
+    if (opts.uv) { cord.position.set(at0.x - 0.34, TABLE_H - 0.066, at0.z + 0.18); cord.children[0].visible = cord.children[1].visible = false; cord.children[2].scale.set(1.6, 0.12, 1.6); } // the unit's own switch
     const blindAction = () => game.setHud({ actions: game.station === frame && q.where === "frame" && (f.closed || f.blind > 0.5) ? [{ id: "blind", label: f.blind > 0.5 ? lightOff : lightOn }] : [] });
     const sunDir = game.world.sun.target.position.clone().sub(game.world.sun.position).normalize();
     const shaft = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: "#fff1cf", transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
@@ -797,6 +799,7 @@ void main() {
     /** Paper in the hand that nothing has been done to yet: another process may have it. */
     blank: () => (q.where === "hand" && q.sheet.stage === "blank" ? q.sheet : null),
     release: () => { if (none) { q.sheet = none; q.where = "none"; } },
+    state: () => ({ where: q.where, stage: q.sheet.stage }),
   };
 }
 

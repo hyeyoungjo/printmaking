@@ -56,8 +56,11 @@ export class Game {
   yaw = 0.62; // looking toward the pegs and into the room
   pitch = -0.06;
   hots: Hot[] = [];
+  carryAt = new THREE.Vector3(-0.2, -0.2, -0.5); // where a carried thing is held, seen from the eyes
+  /** Where to go next for a process, and a way to be there at once. Set by a room that has a map. */
+  nav: { target: (process: string) => string | null; go: (id: string) => void } | null = null;
   /** Handles that are in the hand now: where a hand would hold each tool. */
-  grips: { obj: THREE.Object3D; on: () => boolean; at: [number, number, number]; dir: [number, number, number]; turn?: number }[] = [];
+  grips: { obj: THREE.Object3D | (() => THREE.Object3D | null); on: () => boolean; at: [number, number, number]; dir: [number, number, number]; turn?: number }[] = [];
   ticks: ((dt: number) => boolean | void)[] = []; // return true while something is still changing
   station: Station | null = null;
   private stations = new Map<THREE.Object3D, Station>();
@@ -498,7 +501,7 @@ export class Game {
   }
   /** In the corner of the view, as if held out in front. */
   carry(obj: THREE.Object3D, done?: () => void) {
-    this.give(obj, this.hand, new THREE.Vector3(-0.2, -0.2, -0.5), new THREE.Euler(-1.05, 0.25, -0.08), 0.62, 0.5, done); // paper in the left hand, a screen in the right
+    this.give(obj, this.hand, this.carryAt.clone(), new THREE.Euler(-1.05, 0.25, -0.08), 0.62, 0.5, done); // paper in the left hand, a screen in the right
   }
 
   /** The clock runs ahead. Used wherever the real thing is: wait. */

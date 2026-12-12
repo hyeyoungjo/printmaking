@@ -6,7 +6,7 @@ import type { Game } from "../game";
 import { HEIGHT } from "./avatar";
 import { loadModel } from "./models";
 
-export interface Grip { obj: THREE.Object3D; on: () => boolean; at: [number, number, number]; dir: [number, number, number]; turn?: number }
+export interface Grip { obj: THREE.Object3D | (() => THREE.Object3D | null); on: () => boolean; at: [number, number, number]; dir: [number, number, number]; turn?: number }
 
 export async function loadHand(game: Game, grips: Grip[]) {
   const gltf = await loadModel("me-rigged");
@@ -29,7 +29,7 @@ export async function loadHand(game: Game, grips: Grip[]) {
   geo.setIndex(keep);
   mesh.geometry = geo;
   const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
-  mat.metalness = 0; mat.metalnessMap = null; mat.roughness = 0.9;
+  mat.metalness = 0; mat.metalnessMap = null; mat.roughness = 0.9; mat.normalMap = null;
   mesh.material = mat;
   mesh.frustumCulled = false; mesh.castShadow = false;
 
@@ -59,6 +59,7 @@ export async function loadHand(game: Game, grips: Grip[]) {
   const X = new THREE.Vector3(), Y = new THREE.Vector3(), Zv = new THREE.Vector3(), p = new THREE.Vector3(), S = new THREE.Vector3(), W = new THREE.Vector3(), E = new THREE.Vector3(), n = new THREE.Vector3(), d = new THREE.Vector3(), a = new THREE.Vector3(), b2 = new THREE.Vector3();
   const T = new THREE.Matrix4(), q = new THREE.Quaternion(), tw = new THREE.Quaternion(), rot = new THREE.Quaternion();
   const tune = (new URLSearchParams(location.search).get("hand") ?? "0,0,0").split(",").map(Number), fix = new THREE.Quaternion().setFromEuler(new THREE.Euler(tune[0], tune[1], tune[2]));
+  const palmSide = Number(new URLSearchParams(location.search).get("palm") ?? 1);
   /** Turns a bone so that the next joint lies toward `to`. */
   const aim = (b: THREE.Bone, next: THREE.Bone, to: THREE.Vector3) => {
     b.getWorldPosition(a); next.getWorldPosition(b2);
@@ -68,11 +69,11 @@ export async function loadHand(game: Game, grips: Grip[]) {
     b.updateWorldMatrix(false, true);
   };
   game.ticks.push(() => {
-    const g = game.hud.mode === "work" ? grips.find((x) => x.on()) : undefined;
-    if (!g) { if (holder.visible) { holder.visible = false; return true; } return false; }
-    g.obj.updateWorldMatrix(true, false);
-    p.set(...g.at).applyMatrix4(g.obj.matrixWorld);
-    X.set(...g.dir).transformDirection(g.obj.matrixWorld);
+    const g = grips.find((x) => x.on()), obj = g ? (typeof g.obj === "function" ? g.obj() : g.obj) : null;
+    if (!g || !obj) { if (holder.visible) { holder.visible = false; return true; } return false; }
+    obj.updateWorldMatrix(true, false);
+    p.set(...g.at).applyMatrix4(obj.matrixWorld);
+    X.set(...g.dir).transformDirection(obj.matrixWorld);
     // the shoulder: below and to the right of the eyes, a little behind them
     S.set(0.2, -0.24, 0.1).applyQuaternion(game.camera.quaternion).add(game.camera.position);
     // The handle lies across the palm, and the fingers point on from the forearm as far as the handle allows. The
@@ -84,6 +85,7 @@ export async function loadHand(game: Game, grips: Grip[]) {
       if (Math.abs(X.dot(Y)) > 0.92) Y.set(-0.5, -0.3, -0.8).applyQuaternion(game.camera.quaternion); // a handle that points along the arm is held from the side
       Y.addScaledVector(X, -X.dot(Y)).normalize();
       Zv.crossVectors(X, Y);
+      if (pass === 0 && Zv.y * palmSide > 0) { X.negate(); Zv.negate(); } // of the two ways round a handle, the hand comes over it, not under
       q.setFromRotationMatrix(T.makeBasis(X, Y, Zv)).multiply(tw.setFromAxisAngle(new THREE.Vector3(1, 0, 0), g.turn ?? 0)).multiply(q0).multiply(fix);
       W.copy(off).multiply(s0).applyQuaternion(q).negate().add(p); // the wrist, with the hollow of the hand on the handle
       S.set(0.2, -0.24, 0.1).applyQuaternion(game.camera.quaternion).add(game.camera.position);

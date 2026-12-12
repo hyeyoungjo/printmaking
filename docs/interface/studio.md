@@ -111,3 +111,15 @@ the gesture, almost no text, sound. Add: a first-person room, and a print at the
   light is skipped there) at about 20 fps.
 - Not done: remembering anything after a reload; damp paper for the press; cleaning up as a step; a second colour
   on one screen print; sound checked by ear; a real phone. The Steps list in the top bar still names only two processes.
+- 2026-12-12 (night): ink is a material now (`room/steps/mono.ts`). It is dabbed on a glass slab, rolled out there
+  until it is an even pebbled skin, and only then rolled onto the plate. Roller and surface exchange ink toward the
+  same film thickness; thickness is kept apart from colour, so a dab is a pile and a rolled film is thin; colours mix
+  as pigments (geometric mean), on the slab and on the plate, and the roller carries what it rolled through. The
+  plate keeps a ghost after printing until it is wiped; paper for the press is misted and blotted first.
+  Also: the cyanotype is exposed on the UV unit itself (no separate lamp); pouring comes from the bottle's mouth; the
+  brush can be put down and paper put back; the film you printed is in your left hand; a map appears once a process
+  is chosen in Steps, marks where to go next, and a click on it puts you at that table at once; the corner text is
+  gone; finished prints are kept in the browser and lie on the second rack after a reload; the view from the windows
+  has ground and sky beyond the picture.
+- Not done: a second colour on a screen print (it needs a second film from the editor: one stencil per colour);
+  washing the screen after printing; sound checked by ear; a real phone.

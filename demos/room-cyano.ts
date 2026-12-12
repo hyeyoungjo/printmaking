@@ -3,7 +3,7 @@
 import { chromium } from 'playwright';
 const O = (process.env.OUT ?? '.') + '/', b = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--use-angle=metal'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 760 } }); p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => m.type() === 'error' && console.log('LOG', m.text().slice(0, 300)));
-await p.goto('http://localhost:5179/?room#/studio'); await p.waitForFunction('window.__studio && !document.querySelector(".st-later")', undefined, { timeout: 60000 });
+await p.goto(`http://localhost:5179/?room${process.env.Q ? '&' + process.env.Q : ''}#/studio`); await p.waitForFunction('window.__studio && !document.querySelector(".st-later")', undefined, { timeout: 60000 });
 let n = 0; const shot = async (name: string) => { await p.waitForTimeout(150); await p.screenshot({ path: `${O}c${String(n++).padStart(2, '0')}-${name}.png` }); if (name === process.env.UNTIL) { await b.close(); process.exit(0); } };
 const wait = (ms: number) => p.waitForTimeout(ms);
 const hud = () => p.evaluate(`JSON.stringify((({ objective, hint, actions, items, mode, meter }) => ({ objective, hint, actions, items, mode, meter }))(__studio.hud))`);
@@ -31,7 +31,7 @@ await p.locator('.st-actions button', { hasText: 'Take the paper' }).click(); aw
 /* the darkroom: mix and coat */
 await at(4.6, 9.6, Math.PI, -0.3); await wait(900); await shot('darkroom');
 await act('Lay the paper down'); await wait(1300); await shot('coat-start'); console.log(await hud());
-await act('Pour in A'); await wait(2700); await act('Pour in B'); await wait(2700); await shot('mixed'); await act(process.env.FOAM ? 'foam brush' : 'Pick up the brush'); await wait(300); await shot('brush-up');
+await act('Pour in A'); await wait(1100); await shot('pouring'); await wait(1600); await act('Pour in B'); await wait(2700); await shot('mixed'); await act(process.env.FOAM ? 'foam brush' : 'Pick up the brush'); await wait(300); await shot('brush-up');
 const Y = 0.904, tx = -2.2, tz = -2.41;
 const dip = async () => { const q = await W('coat', tx + 0.4, Y, tz + 0.06); await ptr('move', q); await ptr('down', q); await ptr('up', q); await wait(800); };
 await dip();
@@ -45,7 +45,7 @@ await at(5.35, 9.2, Math.PI / 2, -0.38); await wait(400); await act('dark to dry
 /* film and paper together, under the UV lamp */
 await act('contact frame'); await wait(1300); await shot('frame');
 await act('Lay the film'); await wait(800); await act('Close the glass'); await wait(800); await shot('glass');
-await act('UV lamp on'); await wait(2600); await shot('uv-2min'); await wait(3200); await shot('uv-5min'); console.log(await hud());
+await act('UV lamp on|Switch the UV'); await wait(2600); await shot('uv-2min'); await wait(3200); await shot('uv-5min'); console.log(await hud());
 await act('UV lamp off'); await wait(1200); await act('Open the frame'); await wait(800); await shot('exposed'); await act('Take the print'); await wait(1300);
 /* the paper bath */
 await act('wash tray'); await wait(1500); await shot('in-tray'); console.log(await hud());

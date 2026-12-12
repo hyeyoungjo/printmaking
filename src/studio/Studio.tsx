@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { hiss, isMuted, setMuted, startAudio, stopAudio } from "./audio";
 import type { Game, Hud } from "./game";
 import { startStudio } from "./main";
+import { Minimap } from "./room/Minimap";
 import { startRoom } from "./room/start";
 import "./studio.css";
 
@@ -24,6 +25,7 @@ export default function Studio({ projectId }: { projectId?: string }) {
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const [steps, setSteps] = useState(false);
+  const [choice, setChoice] = useState<string | null>(null); // the process being followed on the map
 
   useEffect(() => {
     let g: Game;
@@ -65,8 +67,8 @@ export default function Studio({ projectId }: { projectId?: string }) {
       {hud && ready && (
         <>
           <div className="st-top">
-            {hud.objective && <p className="st-goal">{hud.objective}</p>}
-            {hud.items.map((i) => <span key={i} className="st-item">{i}</span>)}
+            {!ROOM && hud.objective && <p className="st-goal">{hud.objective}</p>}
+            {!ROOM && hud.items.map((i) => <span key={i} className="st-item">{i}</span>)}
             <span className="spacer" />
             {hud.locked && <span className="st-esc">Esc frees the mouse</span>}
             <button className="btn small" aria-expanded={steps} onClick={() => setSteps(!steps)}>Steps</button>
@@ -92,12 +94,13 @@ export default function Studio({ projectId }: { projectId?: string }) {
             <div className="st-steps">
               {PROCESSES.map(([name, key, list]) => (
                 <section key={key}>
-                  <h3>{name}</h3>
+                  {ROOM ? <h3><button className={`st-pick${choice === key ? " on" : ""}`} onClick={() => { setChoice(choice === key ? null : key); setSteps(false); }}>{name}</button></h3> : <h3>{name}</h3>}
                   <ol>{list.map((s, i) => <li key={s} className={((hud.progress as Record<string, number>)[key] ?? 0) > i + 1 ? "done" : (hud.progress as Record<string, number>)[key] === i + 1 ? "now" : ""}>{s}</li>)}</ol>
                 </section>
               ))}
             </div>
           )}
+          {ROOM && choice && game.current && <Minimap game={game.current} process={choice} />}
           {hud.gesture && <span className="st-swish" aria-hidden="true"><i /><svg viewBox="0 0 48 56"><path d="M18 30V8a4 4 0 0 1 8 0v16l2-.2a4 4 0 0 1 7 1.600a4 4 0 0 1 7 2.600V40c0 9-5 14-13 14h-3c-6 0-9-3-12-8L7 35c-2-4 3-7 6-4z" /></svg></span>}
           {hud.later && <p className="st-later">{hud.later}</p>}
           {hud.finished && (

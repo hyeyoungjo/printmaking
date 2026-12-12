@@ -49,7 +49,7 @@ class Flap {
   }
 }
 
-export function setupPaper(game: Game, room: Room, films: Films, onTake: (sheet: Sheet) => void) {
+export function setupPaper(game: Game, room: Room, films: Films, onTake: (sheet: Sheet) => void, putBack: { can: () => boolean; do: () => void }) {
   const at = room.spot("paper"), G = new THREE.Group();
   G.position.set(at.x, TOP + 0.001, at.z);
   G.rotation.y = at.ry;
@@ -165,6 +165,7 @@ export function setupPaper(game: Game, room: Room, films: Films, onTake: (sheet:
       game.stepBack();
     },
   };
+  game.add({ obj: aim, reach: 2.4, label: () => (done.sheet && putBack.can() ? "Put the paper back in the drawer" : null), use: () => { sfx.paper(); putBack.do(); } });
   game.stand(aim, station, () => (done.sheet ? null : q.sheet ? "Go on tearing the paper" : "Take a sheet of paper"));
   return { done, station, again: () => { done.sheet = null; } };
 }

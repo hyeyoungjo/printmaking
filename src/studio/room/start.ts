@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { loadFilms } from "../film";
 import { Game } from "../game";
 import { setupRoomCyanotype } from "./steps/cyano";
+import { keepPrints } from "./steps/keep";
 import { EYES, OWN_EYES, loadAvatar } from "./avatar";
 import { loadHand } from "./hands";
 import { ITEMS, wx, wz } from "./plan";
@@ -14,13 +15,18 @@ export function startRoom(canvas: HTMLCanvasElement, projectId?: string) {
   game.yaw = -0.35;
   game.eye = EYES;
   game.pace = 1.6;
+  game.carryAt.set(0.04, -0.25, -0.44); // in the right hand, where the arm can reach it
   game.skin.color.set("#2a2b2d"); // black gloves
   game.skin.roughness = 0.45;
   game.camera.far = 80; // the view from the windows is far away
   game.camera.updateProjectionMatrix();
   game.camera.layers.enable(OWN_EYES);
+  for (const c of game.hand.children.filter((c) => c.userData.hand)) c.removeFromParent(); // the stand-in thumbs: the real hand holds things now
+  // whatever is carried is held by its lower edge
+  game.grips.push({ obj: () => game.hand.children.find((c) => c.visible) ?? null, on: () => game.hud.mode === "walk" && game.hand.children.some((c) => c.visible), at: [0.07, -0.13, 0.004], dir: [1, 0, 0] });
   game.ticks.push((dt) => room.tick(dt, game.pos));
   room.use(game);
+  keepPrints(game, room);
   const process = loadFilms(projectId).then((films) => setupRoomCyanotype(game, room, films));
   // No names floating over things: the room should say what it is by how it looks.
   const ready = Promise.all([room.ready, process, loadHand(game, game.grips), loadAvatar().then((me) => {

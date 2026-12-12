@@ -221,14 +221,10 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   const r2 = add(new THREE.HemisphereLight("#ff3000", "#c01a00", 0.8));
   r2.position.set(0, 1, 0);
 
-  // a UV lamp over the counter where film and paper are put together
-  const al = spot("align"), uvGlow = new THREE.MeshBasicMaterial({ color: "#2a2638" }), uvLight = add(new THREE.PointLight("#8f5cff", 0, 3, 1.4));
-  k.box(0.56, 0.05, 0.3, m.paintedSteel, al.x, 1.62, al.z + 0.12, { r: 0.008 });
-  for (const e of [-1, 1]) k.cyl(0.0012, H - 1.645, m.black, al.x + e * 0.22, (H + 1.645) / 2, al.z + 0.12, { seg: 5 });
-  const tube = add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.004, 0.24), uvGlow));
-  tube.position.set(al.x, 1.593, al.z + 0.12);
-  uvLight.position.set(al.x, 1.5, al.z + 0.1);
-  const uvLamp = (on: number) => { uvGlow.color.set("#2a2638").lerp(new THREE.Color(1.6, 1.0, 3.2), on); uvLight.intensity = on * 3.5; };
+  // the light of the UV unit, when it is on
+  const uvAt = spot("uv"), uvLight = add(new THREE.PointLight("#8f5cff", 0, 3, 1.4));
+  uvLight.position.set(uvAt.x, TOP + 0.45, uvAt.z);
+  const uvLamp = (on: number) => { uvLight.intensity = on * 3; };
 
   // a small amber lamp over the coating board: cyanotype is blind to it, and the yellow of the sensitizer shows
   const cs = spot("coat");

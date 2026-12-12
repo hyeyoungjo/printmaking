@@ -31,6 +31,7 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
   const here: Zone = { add: (o) => game.world.scene.add(o), stand: (g, obj, st, label) => g.stand(obj, st, label), feet: (g, x, z, yaw) => g.feet(x, z, yaw), lean: (g, eye, look) => g.lean(eye, look), world: (v) => v, ray: (ray) => ray };
   const zone = (name: keyof NonNullable<SilkOptions["zones"]>) => opts.zones?.[name] ?? here;
   const say = (text: string) => opts.words?.[text] ?? text;
+  let unitGlow: (on: number) => void = () => {}, printInHand: () => boolean = () => false;
   const { mats } = game.world, r = game.renderer, { W, H } = Screen;
   const filmTex = new THREE.CanvasTexture(films.film);
   const screen = new Screen(r, films.aspect, mats.steel);
@@ -158,6 +159,7 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
     const rim = box(0.565, 0.006, 0.665, new THREE.MeshBasicMaterial({ color: "#8f6bff" }), 0, 0.126, 0, false);
     rim.visible = false;
     unit.add(rim);
+    unitGlow = (on) => { glow.color.set("#1a1a22").lerp(new THREE.Color(1.3, 0.9, 2.6), on); rim.visible = on > 0.5; }; // for whatever else is exposed on this unit
     const hinge = new THREE.Group();
     hinge.position.set(0, 0.155, -0.33);
     hinge.add(box(0.56, 0.03, 0.66, std("#26292c", 0.7), 0, 0.015, 0.33));
@@ -370,6 +372,7 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
     bead.visible = false;
     Z.add(bead);
     const p = { down: false, held: false, pressing: false, v: 0.5, lastV: 0.5, time: 0, ink: 0, inkV: 0.93, lowest: 0.93, flooded: false, moving: false, busy: false, speed: 0 };
+    printInHand = () => p.busy && print.mesh.parent === game.hand;
     game.grips.push({ obj: squeegee, on: () => p.held, at: [0.08, 0.1, 0], dir: [1, 0, 0] });
     const zOf = (v: number) => centerZ + (0.5 - v) * H;
     const showBead = () => {
@@ -495,4 +498,5 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
       },
     });
   }
+  return { glow: (on: number) => unitGlow(on), state: () => ({ where: q.where, stage: screen.stage, print: printInHand() }) };
 }

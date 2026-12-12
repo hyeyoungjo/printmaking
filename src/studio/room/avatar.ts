@@ -18,7 +18,8 @@ export async function loadAvatar(): Promise<Avatar | null> {
   if (!whole) return null;
   const body = whole as THREE.SkinnedMesh;
   const cloth = body.material as THREE.MeshStandardMaterial;
-  cloth.metalness = 0; cloth.metalnessMap = null; cloth.roughness = 1; // cloth has no metal in it; what was there glittered
+  cloth.metalness = 0; cloth.metalnessMap = null; cloth.roughness = 1;
+  cloth.normalMap = null; // it embossed what is only printed: the whale on the hoodie stood out like a quilt // cloth has no metal in it; what was there glittered
   if (cloth.map) cloth.map = bareFace(cloth.map);
   g.updateMatrixWorld(true);
   const bone = (n: string) => body.skeleton.bones.find((b) => b.name.replace(/^mixamorig:?/, "") === n)!;
