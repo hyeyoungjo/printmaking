@@ -433,6 +433,11 @@ export class Game {
 
   /* ---------- standing at a station ---------- */
 
+  /** Moves the eye, while at a station, to look at part of it more closely or to draw back again. */
+  view(eye: THREE.Vector3, look: THREE.Vector3, seconds = 0.7) {
+    const from = this.camera.position.clone(), q0 = this.camera.quaternion.clone(), q1 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, look, new THREE.Vector3(0, 1, 0)));
+    this.tween(seconds, (k) => { this.camera.position.lerpVectors(from, eye, ease(k)); this.camera.quaternion.slerpQuaternions(q0, q1, ease(k)); });
+  }
   enter(s: Station) {
     if (this.station === s) return;
     if (document.pointerLockElement === this.canvas) document.exitPointerLock();

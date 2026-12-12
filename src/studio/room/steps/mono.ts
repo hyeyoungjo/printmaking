@@ -425,12 +425,20 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
       else { if (laid < 1) { smear(w, laid, 1); laid = 1; } const e = ease((k - 0.9) / 0.1); knife.position.lerp(knifeRest, e); knife.rotation.set(0, 0.5, 0); }
     }, () => { knife.position.copy(knifeRest); knife.rotation.set(0, 0.5, 0); knifeInk.visible = false; knifeBusy = false; done(); waiting.shift()?.(); });
   };
+  // Ink is looked at from close by: once there is some on the slab the eye comes down over slab and plate, and it
+  // draws back when the plate is inked and the things to lay on it are wanted.
+  const near = { on: false, eye: new THREE.Vector3(-0.3, 0.37, 0.52).applyEuler(G.rotation).add(G.position), look: new THREE.Vector3(-0.3, 0, 0.13).applyEuler(G.rotation).add(G.position) };
+  const lean = (inward: boolean) => {
+    if (near.on === inward || !here()) return;
+    near.on = inward;
+    if (inward) game.view(near.eye, near.look); else game.view(station.eye, station.look);
+  };
   const rubbed = () => { const d = rubCtx.getImageData(0, 0, CW, CH).data; let n = 0; for (let i = 3; i < d.length; i += 64) if (d[i] > 60) n++; return n / (d.length / 64); };
   const station: Station = {
     name: kind, width: 1.25,
     eye: new THREE.Vector3(-0.08, 0.66, 0.66).applyEuler(G.rotation).add(G.position), look: new THREE.Vector3(-0.08, 0, 0.08).applyEuler(G.rotation).add(G.position),
     enter: () => { game.feet(G.position.x + Math.sin(G.rotation.y) * 0.95, G.position.z + Math.cos(G.rotation.y) * 0.95, G.rotation.y); bring(); game.setHud({ objective: press ? "A monotype on plexiglass: ink, things, the press" : "A monotype on the gel plate: paint, things, rub" }); refresh(); },
-    leave: () => { hiss("roll", 0); tool.held = false; tool.last = null; tool.to.copy(rest); },
+    leave: () => { near.on = false; hiss("roll", 0); tool.held = false; tool.last = null; tool.to.copy(rest); },
     hint: () => game.hud.hint,
     pointer: (type, ray) => {
       if (!ray.intersectPlane(plane, hit)) return;
@@ -450,7 +458,7 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
         }
         if (tool.held && tool.last && tool.on) {
           const at = tool.on === onSlab ? sp : p, base = tool.on === onSlab ? S : P, top = tool.on === onSlab ? 0.007 : thick;
-          if (type === "up") { tool.held = false; tool.last = null; hiss("roll", 0); q.inked = cover(onPlateInk); q.slab = cover(onSlab); refresh(); return; }
+          if (type === "up") { tool.held = false; tool.last = null; hiss("roll", 0); q.inked = cover(onPlateInk); q.slab = cover(onSlab); if (q.inked > 0.12) lean(false); refresh(); return; }
           const d = at.distanceTo(tool.last);
           if (d > 0.004) {
             roll(tool.on, tool.last, at);
@@ -477,7 +485,7 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
           cloth.position.set(P.x + (-0.5 + (k < 0.5 ? e : 1 - back)) * (pw + 0.1), thick + 0.012, P.z + (k < 0.5 ? -0.25 : 0.25) * ph);
         }, () => { cloth.visible = false; thin(onPlateInk, 0); for (const o of laid.splice(0)) o.mesh.removeFromParent(); q.inked = 0; q.dirty = false; tool.colour = null; cleanRoller(); tool.to.copy(rest); refresh(); });
       }
-      if (id === "slab") { thin(onSlab, 0); q.slab = 0; sfx.cloth(); refresh(); }
+      if (id === "slab") { lean(false); thin(onSlab, 0); q.slab = 0; sfx.cloth(); refresh(); }
       if (id === "mist" && q.sheet && q.damp === 0) { // a fine spray, then a moment for it to sink in
         sfx.splash(0.4); hiss("mist", 0.05, 5200, 0.5);
         const from = spray.position.clone();
@@ -497,7 +505,7 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
       if (id === "take" && q.sheet) { q.carrying = true; sfx.paper(); game.carry(q.sheet); game.setHud({ objective: "Lay the print on the drying rack" }); game.stepBack(); }
     },
   };
-  jars.forEach((jar, i) => game.add({ obj: jar, reach: 2.2, label: () => (here() && q.step === "ink" ? "Put some of this ink on the slab" : null), use: () => dab(colours[i], jar, () => { sfx.plop(); q.slab = cover(onSlab); tool.colour = colours[i]; refresh(); }) }));
+  jars.forEach((jar, i) => game.add({ obj: jar, reach: 2.2, label: () => (here() && q.step === "ink" ? "Put some of this ink on the slab" : null), use: () => dab(colours[i], jar, () => { sfx.plop(); q.slab = cover(onSlab); tool.colour = colours[i]; if (q.inked < 0.12) lean(true); refresh(); }) }));
   game.ticks.push((dt) => { if (br.g.position.distanceTo(tool.to) < 0.0005) return false; br.g.position.lerp(tool.to, 1 - Math.pow(0.0002, dt)); return true; });
   const aim = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, at.d), new THREE.MeshBasicMaterial());
   aim.visible = false; aim.position.set(-0.1, 0.03, 0);
