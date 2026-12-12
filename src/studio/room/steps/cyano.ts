@@ -2,6 +2,7 @@
 // place: the desk, the darkroom counter, the dark rack, the UV lamp, the paper bath, the drying rack.
 import * as THREE from "three";
 import { setupCyanotype, type Zone } from "../../cyano";
+import { setupScreenPrint } from "../../silk";
 import type { Films } from "../../film";
 import type { Game } from "../../game";
 import type { Pocket, Rack } from "../../main";
@@ -27,6 +28,7 @@ function zone(game: Game, M: THREE.Matrix4, turn: number): Zone {
     },
     feet: (gm, x, z, yaw) => { const v = new THREE.Vector3(x, 0, z).applyMatrix4(M); gm.feet(v.x, v.z, yaw + turn); },
     world: (v) => v.clone().applyMatrix4(M),
+    ray: (ray) => ray.clone().applyMatrix4(M),
     lean: (gm, eye, look) => gm.lean(eye.clone().applyMatrix4(M), look.clone().applyMatrix4(M)),
   };
 }
@@ -73,6 +75,19 @@ export function setupRoomCyanotype(game: Game, room: Room, films: Films) {
       "Make another: fresh paper is on the coating table": "Make another: tear a new sheet of paper",
     },
   });
+  /* screen print: coat in the darkroom, dry on the dark rack, expose on the UV unit, wash out at the sink, print on its own table */
+  const em = room.spot("emulsion"), uv = room.spot("uv"), sink = room.spot("sink"), table = room.spot("silk");
+  const silkZones = {
+    stand: zone(game, move(em.x, 0, em.z, -Math.PI / 2, -1.5, -1.72), -Math.PI / 2),
+    dry: zone(game, move(dry.x + 3.2, 0, dry.z + 1.65), 0),
+    unit: zone(game, move(uv.x, 0, uv.z, Math.PI, 0.76, 1.05), Math.PI),
+    wash: zone(game, move(sink.x + sink.w / 4 - 1.93, 0, wz(0) + 2.75), 0),
+    press: zone(game, move(table.x - 1.2, 0, table.z - 1.05), 0),
+  };
+  Object.assign(game.scene.userData.zones, { stand: move(em.x, 0, em.z, -Math.PI / 2, -1.5, -1.72).elements, unit: move(uv.x, 0, uv.z, Math.PI, 0.76, 1.05).elements, washout: move(sink.x + sink.w / 4 - 1.93, 0, wz(0) + 2.75).elements, press: move(table.x - 1.2, 0, table.z - 1.05).elements });
+  setupScreenPrint(game, films, pocket, rack, { zones: silkZones, words: {
+    "Carry the screen to the drawers to dry": "Carry the screen to the dark rack to dry", "Dry the screen flat, in the dark drawers": "Dry the screen flat on the rack in the darkroom", "Expose the screen on the light table, over your film": "Expose the screen on the UV unit, over your film",
+  } });
   game.setHud({ objective: "Print your film at the desk" });
   return cy;
 }

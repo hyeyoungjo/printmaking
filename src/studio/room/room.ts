@@ -109,7 +109,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
       if (it.kind === "counter") counter(k, movers, m, s.w, s.d);
       if (it.kind === "drawers") drawers(k, movers, m, s.w, s.d);
       if (it.kind === "table") table(k, movers, m, s.w, s.d);
-      if (it.kind === "sink") sink(k, movers, m, s.w, s.d, 0.26, [-s.w / 4, s.w / 4]);
+      if (it.kind === "sink") sink(k, movers, m, s.w, s.d, 0.26, [-s.w / 4]); // the right half is where screens are washed out
       if (it.kind === "shallow") sink(k, movers, m, s.w, s.d, 0.1, []); // its tap comes with the wash trays
       if (it.kind === "rack") rack(k, movers, m, s.w, s.d, id !== "darkRack");
       if (it.kind === "board") {
@@ -128,7 +128,6 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
       }
     });
     if (it.kind === "press") { const p = press(m); p.group.position.set(s.x, 0, s.z); p.group.rotation.y = s.ry; add(p.group); uses.push(p.use); }
-    if (it.kind === "uv") models.push(stand(scene, "unit", { w: s.w }, s.x, 0, s.z, s.ry, true));
     if (it.kind === "mirror") {
       const g = mirror(s.w - 0.05, 1.8);
       g.position.set(s.x - s.d / 2 + 0.027, 1.03, s.z);
@@ -152,13 +151,13 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   });
   const ink = spot("ink");
   models.push(stand(scene, "brayer", { w: 0.17 }, ink.x + 0.56, TOP, ink.z + 0.05, 0.5));
-  on("sink", () => { pump(k, m, 0, 0, -0.31); towelRoll(k, m, 0.98, 0.0, -0.31); });
+  on("sink", () => { pump(k, m, -0.05, 0, -0.31); });
   on("blot", () => {
     towels(k, m, -0.85, 0, -0.14, 6); towels(k, m, -0.5, 0, -0.14, 4); towelRoll(k, m, 0.95, 0, -0.18);
     k.box(0.95, 0.012, 0.6, m.towel, 0.15, 0.006, 0.02, { r: 0.006 });
   });
   on("soak", () => pump(k, m, 0.95, 0, -0.31));
-  on("silk", () => towelRoll(k, m, 0.76, 0, -0.3)); on("gel", () => towelRoll(k, m, 0.76, 0, -0.3)); on("plexi", () => towels(k, m, 0.68, 0, -0.26, 4));
+  on("silk", () => towelRoll(k, m, -0.8, 0, -0.32)); on("gel", () => towelRoll(k, m, 0.76, 0, -0.3)); on("plexi", () => towels(k, m, 0.68, 0, -0.26, 4));
   on("chem", () => { for (let i = 0; i < 5; i++) bottle(k, m.amber, i % 2 ? m.white : m.black, -0.6 + i * 0.12, 0, -0.2, i > 2 ? 1.25 : 1); towels(k, m, 0.55, 0, -0.1, 4); });
   const em = spot("emulsion");
   models.push(stand(scene, "fan", { h: 0.42 }, em.x + 0.62, TOP, em.z + 0.05, Math.PI - 0.5));
@@ -235,6 +234,11 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   k.box(0.26, 0.004, 0.07, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.3, 0.25) }), cs.x, 1.481, cs.z + 0.28, { r: 0 });
   const amber = add(new THREE.PointLight("#ffa200", 1.5, 2.4, 1.5));
   amber.position.set(cs.x, 1.42, cs.z + 0.2);
+  const es = spot("emulsion");
+  k.box(0.3, 0.035, 0.1, m.paintedSteel, es.x - 0.35, 1.5, es.z + 0.28, { r: 0.008 });
+  k.box(0.26, 0.004, 0.07, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.3, 0.25) }), es.x - 0.35, 1.481, es.z + 0.28, { r: 0 });
+  const amber2 = add(new THREE.PointLight("#ffa200", 1.5, 2.4, 1.5));
+  amber2.position.set(es.x - 0.35, 1.42, es.z + 0.1);
 
   /* the curtain */
   const cw = door.x1 - door.x0 + 0.16, cg = new THREE.PlaneGeometry(cw, door.h + 0.02, 90, 1);

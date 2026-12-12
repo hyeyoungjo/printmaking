@@ -30,6 +30,8 @@ export interface Zone {
   lean: (game: Game, eye: THREE.Vector3, look: THREE.Vector3) => void;
   /** A point of the station, as a point of the room. */
   world: (v: THREE.Vector3) => THREE.Vector3;
+  /** A ray handed to a station's pointer, back as a ray of the room, for work done against things themselves. */
+  ray: (r: THREE.Ray) => THREE.Ray;
 }
 export interface CyanoOptions {
   zones?: Partial<Record<"desk" | "coat" | "dry" | "frame" | "wash", Zone>>;
@@ -44,7 +46,7 @@ export interface CyanoOptions {
 
 export function setupCyanotype(game: Game, films: Films, pocket: Pocket, rack: Rack, opts: CyanoOptions = {}) {
   const { scene, mats } = game.world, r = game.renderer;
-  const here: Zone = { add: (o) => scene.add(o), stand: (g, obj, st, label) => g.stand(obj, st, label), feet: (g, x, z, yaw) => g.feet(x, z, yaw), lean: (g, eye, look) => g.lean(eye, look), world: (v) => v };
+  const here: Zone = { add: (o) => scene.add(o), stand: (g, obj, st, label) => g.stand(obj, st, label), feet: (g, x, z, yaw) => g.feet(x, z, yaw), lean: (g, eye, look) => g.lean(eye, look), world: (v) => v, ray: (ray) => ray };
   const zone = (name: keyof NonNullable<CyanoOptions["zones"]>) => opts.zones?.[name] ?? here;
   const say = (text: string) => opts.words?.[text] ?? text;
   const filmTex = new THREE.CanvasTexture(films.film);

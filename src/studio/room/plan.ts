@@ -41,7 +41,7 @@ export const ITEMS: Record<string, Item> = {
   // the near wall, around the curtain
   rack: { kind: "rack", name: "Drying rack", x: 2.3, y: 7.8, w: 1.35, d: 0.7, front: 2 },
   rack2: { kind: "rack", x: 3.75, y: 7.8, w: 1.35, d: 0.7, front: 2 },
-  uv: { kind: "uv", name: "UV unit", x: 7.1, y: 7.62, w: 1.25, d: 0.85, front: 2 },
+  uv: { kind: "counter", name: "UV unit", x: 7.1, y: 7.75, w: 1.25, d: 0.75, front: 2 },
   align: { kind: "counter", name: "Line up the film", x: 8.95, y: 7.75, w: 1.5, d: 0.75, front: 2 },
   // the darkroom
   darkRack: { kind: "rack", name: "Dry in the dark", x: 3.65, y: 8.65, w: 0.7, d: 1.05, front: 3 },

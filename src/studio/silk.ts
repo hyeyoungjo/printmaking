@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { hiss, sfx } from "./audio";
 import { inkOnClear, type Films } from "./film";
+import type { Zone } from "./cyano";
 import type { Game, Station } from "./game";
 import type { Pocket, Rack } from "./main";
 import { Print, Screen } from "./screen";
@@ -11,7 +12,7 @@ const FLAT = new THREE.Euler(0, 0, 0);
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const ghost = () => new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
 const INKS: [string, string][] = [["green", "#1F8A4C"], ["red", "#D8432B"], ["yellow", "#F2B51D"], ["blue", "#2459B8"], ["pink", "#E8628F"], ["black", "#1A1A1A"]];
-function flat(parent: THREE.Object3D, x: number, y: number, z: number, yaw = 0) {
+function flat(parent: { add: (o: THREE.Object3D) => unknown }, x: number, y: number, z: number, yaw = 0) {
   const turn = new THREE.Group(), lie = new THREE.Group();
   turn.position.set(x, y, z);
   turn.rotation.y = yaw;
@@ -21,26 +22,35 @@ function flat(parent: THREE.Object3D, x: number, y: number, z: number, yaw = 0) 
   return lie;
 }
 
-export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack: Rack) {
-  const { scene, mats } = game.world, r = game.renderer, { W, H } = Screen;
+export interface SilkOptions {
+  zones?: Partial<Record<"stand" | "dry" | "unit" | "wash" | "press", Zone>>;
+  words?: Record<string, string>;
+}
+
+export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack: Rack, opts: SilkOptions = {}) {
+  const here: Zone = { add: (o) => game.world.scene.add(o), stand: (g, obj, st, label) => g.stand(obj, st, label), feet: (g, x, z, yaw) => g.feet(x, z, yaw), lean: (g, eye, look) => g.lean(eye, look), world: (v) => v, ray: (ray) => ray };
+  const zone = (name: keyof NonNullable<SilkOptions["zones"]>) => opts.zones?.[name] ?? here;
+  const say = (text: string) => opts.words?.[text] ?? text;
+  const { mats } = game.world, r = game.renderer, { W, H } = Screen;
   const filmTex = new THREE.CanvasTexture(films.film);
   const screen = new Screen(r, films.aspect, mats.steel);
   const q = { where: "stand" as "stand" | "hand" | "drawer" | "unit" | "sink" | "press" };
-  const goal = (objective: string, step: number) => game.setHud({ objective, progress: { ...game.hud.progress, silk: step } });
+  const goal = (objective: string, step: number) => game.setHud({ objective: say(objective), progress: { ...game.hud.progress, silk: step } });
   const inHand = (stage: Screen["stage"]) => q.where === "hand" && screen.stage === stage;
   const carry = (done?: () => void) => { q.where = "hand"; game.give(screen.group, game.hand, v3(0.27, -0.27, -0.62), new THREE.Euler(-1.1, -0.3, 0.1), 0.5, 0.55, done); };
 
   /* ---------- the coating stand, in the dark corner ---------- */
   {
+    const Z = zone("stand");
     const at = v3(-1.5, TABLE_H + 0.06, ROOM.z0 + 1.03);
-    scene.add(box(0.09, 0.02, 0.5, mats.woodDark, at.x - 0.02, at.y - 0.01, at.z, false));
-    scene.add(box(0.05, 0.02, 0.5, mats.woodDark, at.x - 0.0, at.y - 0.12, at.z, false));
+    Z.add(box(0.09, 0.02, 0.5, mats.woodDark, at.x - 0.02, at.y - 0.01, at.z, false));
+    Z.add(box(0.05, 0.02, 0.5, mats.woodDark, at.x - 0.0, at.y - 0.12, at.z, false));
     const turn = new THREE.Group(), lean = new THREE.Group();
     turn.position.set(at.x - 0.035, at.y + H / 2 + 0.03, at.z);
     turn.rotation.y = -Math.PI / 2;
     lean.rotation.x = -0.1;
     turn.add(lean);
-    scene.add(turn);
+    Z.add(turn);
     lean.add(screen.group);
     // the scoop coater: a trough with a sharp lip, full of emulsion
     const coater = new THREE.Group();
@@ -52,14 +62,15 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
     lean.add(coater);
     const c = { held: false, down: false, y: restY, last: 0, time: 0, seed: 1, speed: 0 };
     const plane = new THREE.Plane(), hit = v3(0, 0, 0);
-    const actions = () => game.setHud({ actions: game.station === stand && screen.stage === "coated" && q.where === "stand" ? [{ id: "dry", label: "Carry the screen to the drawers to dry" }] : [] });
+    const actions = () => game.setHud({ actions: game.station === stand && screen.stage === "coated" && q.where === "stand" ? [{ id: "dry", label: say("Carry the screen to the drawers to dry") }] : [] });
     const stand: Station = {
       name: "emulsion", width: 0.56, eye: v3(at.x - 0.78, 1.34, at.z), look: v3(at.x, 1.19, at.z),
       hint: () => (q.where !== "stand" ? "The coating stand." : !c.held ? "Pick up the scoop coater: it is full of photo emulsion." : "Press the coater to the bottom of the mesh and pull it up slowly, all the way to the top. Twice makes a stronger stencil."),
-      enter: () => { game.feet(at.x - 0.9, at.z, -Math.PI / 2); actions(); },
+      enter: () => { Z.feet(game, at.x - 0.9, at.z, -Math.PI / 2); actions(); },
       leave: () => { c.held = c.down = false; coater.position.set(0, restY, 0.03); coater.rotation.x = 0; hiss("coater", 0); },
       pointer: (type, ray) => {
         if (!c.held) return false;
+        ray = Z.ray(ray);
         plane.setFromNormalAndCoplanarPoint(v3(0, 0, 1).transformDirection(lean.matrixWorld), lean.getWorldPosition(v3(0, 0, 0)));
         if (!ray.intersectPlane(plane, hit)) return true;
         const y = Math.max(-H / 2 - 0.02, Math.min(H / 2 + 0.02, lean.worldToLocal(hit.clone()).y)), now = performance.now();
@@ -87,7 +98,7 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
         goal("Dry the screen flat, in the dark drawers", 2);
       },
     };
-    game.stand(screen.group, stand, () => (q.where === "stand" && (screen.stage === "bare" || screen.stage === "coated") ? "Coat the screen with emulsion" : null));
+    Z.stand(game, screen.group, stand, () => (q.where === "stand" && (screen.stage === "bare" || screen.stage === "coated") ? "Coat the screen with emulsion" : null));
     game.add({ obj: coater, label: () => (game.station === stand && !c.held && q.where === "stand" ? "Pick up the scoop coater" : null), use: () => { c.held = true; sfx.set(); game.refreshHint(); } });
     game.ticks.push((dt) => {
       if (!c.held) return false;
@@ -101,12 +112,14 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
 
   /* ---------- the second drawer: screens dry flat and in the dark ---------- */
   {
+    const Z = zone("dry");
     const dr = new THREE.Group(), home = ROOM.x0 + 0.3;
     dr.add(box(0.02, 0.13, 0.89, std("#7c8482", 0.45, 0.4), 0.3, 0, 0, false));
     dr.add(box(0.025, 0.02, 0.22, mats.steel, 0.32, 0, 0, false));
     dr.add(box(0.52, 0.01, 0.85, std("#5b6260", 0.6, 0.3), 0.02, -0.055, 0, false));
     dr.position.set(home, 0.594, ROOM.z0 + 1.1);
-    scene.add(dr);
+    Z.add(dr);
+    if (opts.zones?.dry) for (const c of dr.children) if ((c as THREE.Mesh).isMesh) c.visible = false; // a rack is there instead
     const inside = flat(dr, 0.04, -0.045, 0, -Math.PI / 2);
     const slide = (open: boolean, done?: () => void) => { sfx.drawer(); game.tween(0.5, (k) => { dr.position.x = home + 0.5 * (open ? k : 1 - k); }, done); };
     let busy = false;
@@ -135,6 +148,7 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
 
   /* ---------- the exposure unit ---------- */
   {
+    const Z = zone("unit");
     const at = v3(0.76, TABLE_H, 1.05), unit = new THREE.Group();
     const body = box(0.56, 0.12, 0.66, std("#3b4044", 0.6, 0.2), 0, 0.06, 0);
     unit.add(body);
@@ -157,10 +171,10 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
     knob.position.set(0.18, 0.06, 0.34);
     unit.add(knob);
     unit.position.copy(at);
-    scene.add(unit);
+    Z.add(unit);
     const lamp = new THREE.PointLight("#8f6bff", 0, 2.5, 1.5);
     lamp.position.set(at.x, at.y + 0.2, at.z);
-    scene.add(lamp);
+    Z.add(lamp);
     const filmSpot = flat(unit, 0, 0.1235, 0), screenSpot = flat(unit, 0, 0.127, 0);
     const film = new THREE.Mesh(new THREE.PlaneGeometry(W * screen.filmRect.z, H * screen.filmRect.w), std(new THREE.CanvasTexture(inkOnClear(films.film)), 0.12, 0, { transparent: true, side: THREE.DoubleSide }));
     (film.material as THREE.MeshStandardMaterial).map!.colorSpace = THREE.SRGBColorSpace;
@@ -173,11 +187,11 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
         : u.minutes === 0 && !u.closed ? "Close the lid: its weight presses mesh and film together." : !u.on && u.minutes === 0 ? "Switch on the light."
         : u.on ? "About 5 minutes hardens the emulsion wherever the film is clear. Too short and the stencil washes away; too long and fine dots fill in." : u.closed ? "Open the lid." : "Take the screen to the sink."),
       enter: () => {
-        game.feet(at.x, at.z + 0.9, 0);
+        Z.feet(game, at.x, at.z + 0.9, 0);
         if (inHand("dry")) { q.where = "unit"; u.minutes = 0; game.give(screen.group, screenSpot, v3(0, 0, 0.1), FLAT, 1, 0.5); }
       },
     };
-    game.stand(body, light, () => (inHand("dry") ? "Put the screen on the light table" : q.where === "unit" ? "Go to the light table" : null));
+    Z.stand(game, body, light, () => (inHand("dry") ? "Put the screen on the light table" : q.where === "unit" ? "Go to the light table" : null));
     const step = () => {
       if (game.station !== light || q.where !== "unit" || u.moving) return null;
       if (u.minutes === 0 && !u.film) return pocket.film ? "Lay the film on the glass" : "You need your film: print it at the desk";
@@ -239,27 +253,28 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
 
   /* ---------- washing out, at the end of the sink ---------- */
   {
+    const Z = zone("wash");
     const bottomY = TABLE_H - 0.255, at = v3(1.93, bottomY, ROOM.z0 + 0.1);
     const back = box(0.52, 0.66, 0.012, std("#2f4a45", 0.5), at.x, bottomY + 0.33, ROOM.z0 + 0.04, false);
-    scene.add(back);
+    Z.add(back);
     const turn = new THREE.Group(), lean = new THREE.Group();
     turn.position.set(at.x, bottomY + H / 2 + 0.04, at.z + 0.02);
     lean.rotation.x = -0.16;
     turn.add(lean);
-    scene.add(turn);
+    Z.add(turn);
     // the hose, hanging by the sink until it is in your hand
     const hose = new THREE.Group();
     hose.add(cyl(0.012, 0.11, mats.black, 0, 0, 0));
     hose.add(cyl(0.008, 0.05, mats.steel, 0, 0.075, 0, 0.014));
     hose.position.set(at.x + 0.36, TABLE_H + 0.16, ROOM.z0 + 0.06);
-    scene.add(hose);
+    Z.add(hose);
     const N = 150, pos = new Float32Array(N * 3), seeds = Array.from({ length: N }, () => [Math.random(), Math.random() * 2 - 1, Math.random() * 2 - 1]);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     const drops = new THREE.Points(geo, new THREE.PointsMaterial({ color: "#eaf4f8", size: 0.011, transparent: true, opacity: 0.7, depthWrite: false }));
     drops.frustumCulled = false;
     drops.visible = false;
-    scene.add(drops);
+    Z.add(drops);
     const w = { spraying: false, at: new THREE.Vector2(0.5, 0.5), hit: v3(0, 0, 0), acc: 0, time: 0, check: 0, open: 0 };
     const plane = new THREE.Plane(), hit = v3(0, 0, 0);
     const actions = () => game.setHud({ actions: game.station === sink && q.where === "sink" ? [{ id: "dry", label: "Stand it to dry" }] : [] });
@@ -268,12 +283,13 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
       hint: () => (q.where !== "sink" ? "The washout corner." : w.open < 0.02 ? "Press and sweep the spray over the mesh. Emulsion the light never reached turns soft and lets go."
         : "Keep spraying until you can see clear through the picture. Then stand the screen to dry."),
       enter: () => {
-        game.feet(at.x, at.z + 1.1, 0);
+        Z.feet(game, at.x, at.z + 1.1, 0);
         if (inHand("exposed")) { q.where = "sink"; game.give(screen.group, lean, v3(0, 0, 0), FLAT, 1, 0.55, () => { sfx.set(); actions(); game.refreshHint(); }); }
       },
       leave: () => { w.spraying = false; drops.visible = false; hiss("spray", 0); hiss("sprayLow", 0); },
       pointer: (type, ray) => {
         if (q.where !== "sink") return false;
+        ray = Z.ray(ray);
         plane.setFromNormalAndCoplanarPoint(v3(0, 0, 1).transformDirection(lean.matrixWorld), lean.getWorldPosition(v3(0, 0, 0)));
         if (!ray.intersectPlane(plane, hit)) return false;
         if (type === "down") w.spraying = true;
@@ -296,7 +312,7 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
         });
       },
     };
-    game.stand(back, sink, () => (inHand("exposed") ? "Stand the screen in the sink" : q.where === "sink" ? "Go to the washout" : null));
+    Z.stand(game, back, sink, () => (inHand("exposed") ? "Stand the screen in the sink" : q.where === "sink" ? "Go to the washout" : null));
     game.ticks.push((dt) => {
       drops.visible = w.spraying;
       hiss("spray", w.spraying ? 0.13 : 0, 5200, 0.4, "highpass");
@@ -321,20 +337,21 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
 
   /* ---------- the press: clamps, ink, squeegee ---------- */
   {
+    const Z = zone("press");
     const at = v3(1.56, TABLE_H, 0.7), meshY = TABLE_H + 0.014, centerZ = at.z + H / 2 + 0.04;
     const bar = box(0.5, 0.05, 0.06, mats.woodDark, at.x, TABLE_H + 0.025, at.z - 0.03);
-    scene.add(bar);
-    for (const sx of [-1, 1]) scene.add(box(0.07, 0.03, 0.09, mats.steel, at.x + sx * 0.13, TABLE_H + 0.062, at.z - 0.01));
+    Z.add(bar);
+    for (const sx of [-1, 1]) Z.add(box(0.07, 0.03, 0.09, mats.steel, at.x + sx * 0.13, TABLE_H + 0.062, at.z - 0.01));
     const arm = new THREE.Group();
     arm.position.set(at.x, meshY, at.z);
     arm.rotation.x = -0.5;
-    scene.add(arm);
+    Z.add(arm);
     const armFlat = new THREE.Group();
     armFlat.position.set(0, 0, H / 2 + 0.04);
     armFlat.rotation.x = -Math.PI / 2;
     arm.add(armFlat);
-    const paperSpot = flat(scene, at.x, TABLE_H + 0.002, centerZ);
-    scene.add(box(0.3, 0.02, 0.36, mats.white, at.x - 0.46, TABLE_H + 0.01, centerZ + 0.02)); // the stack of paper
+    const paperSpot = flat(Z, at.x, TABLE_H + 0.002, centerZ);
+    Z.add(box(0.3, 0.02, 0.36, mats.white, at.x - 0.46, TABLE_H + 0.01, centerZ + 0.02)); // the stack of paper
     let print = new Print(r, films.aspect);
     paperSpot.add(print.mesh);
     const squeegee = new THREE.Group(), tilt = new THREE.Group();
@@ -344,13 +361,13 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
     const restAt = v3(at.x - 0.46, TABLE_H + 0.04, centerZ + 0.02);
     const rest = () => { squeegee.position.copy(restAt); squeegee.rotation.set(0, Math.PI / 2, 0); tilt.rotation.x = 1.45; };
     rest();
-    scene.add(squeegee);
+    Z.add(squeegee);
     const beadMat = std("#1f8a4c", 0.25);
     const bead = cyl(0.011, 0.26, beadMat, 0, 0, 0);
     bead.rotation.z = Math.PI / 2;
     bead.castShadow = false;
     bead.visible = false;
-    scene.add(bead);
+    Z.add(bead);
     const p = { down: false, held: false, pressing: false, v: 0.5, lastV: 0.5, time: 0, ink: 0, inkV: 0.93, lowest: 0.93, flooded: false, moving: false, busy: false, speed: 0 };
     const zOf = (v: number) => centerZ + (0.5 - v) * H;
     const showBead = () => {
@@ -373,7 +390,7 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
         : p.down && !print.inked ? "Set the blade behind the ink and pull it toward you in one firm, steady stroke."
         : p.down ? "Lift the screen and look." : print.inked ? "Take the print to the rack." : p.ink > 0.02 && !p.flooded ? "A flood stroke: with the screen up, push the ink from the near edge back to the top." : "Lower the screen."),
       enter: () => {
-        game.feet(at.x, centerZ + 0.9, 0);
+        Z.feet(game, at.x, centerZ + 0.9, 0);
         if (inHand("ready")) { q.where = "press"; game.give(screen.group, armFlat, v3(0, 0, 0), FLAT, 1, 0.55, () => { sfx.clip(); game.refreshHint(); }); }
       },
       leave: () => { if (p.held) { p.held = p.pressing = false; rest(); } hiss("squeegee", 0); },
@@ -408,7 +425,7 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
       },
       action: (id) => { if (id === "rest") { p.held = p.pressing = false; rest(); actions(); game.refreshHint(); } },
     };
-    game.stand(bar, press, () => (inHand("ready") ? "Clamp the screen in the press" : q.where === "press" ? "Go to the press" : null));
+    Z.stand(game, bar, press, () => (inHand("ready") ? "Clamp the screen in the press" : q.where === "press" ? "Go to the press" : null));
     game.add({
       obj: screen.group, label: () => (game.station === press && q.where === "press" && !p.moving && !p.pressing ? (p.down ? "Lift the screen" : "Lower the screen") : null),
       use: () => swing(!p.down),
@@ -418,7 +435,7 @@ export function setupScreenPrint(game: Game, films: Films, pocket: Pocket, rack:
       jar.add(cyl(0.04, 0.07, mats.white, 0, 0.035, 0));
       jar.add(cyl(0.036, 0.006, std(color, 0.25), 0, 0.071, 0));
       jar.position.set(at.x + 0.36 + (i % 2) * 0.1, TABLE_H, at.z + 0.08 + Math.floor(i / 2) * 0.12);
-      scene.add(jar);
+      Z.add(jar);
       game.add({
         obj: jar, label: () => (game.station === press && q.where === "press" && !print.inked ? `Use the ${name} ink` : null),
         use: () => {
