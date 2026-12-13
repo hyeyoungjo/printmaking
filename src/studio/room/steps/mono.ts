@@ -485,11 +485,11 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
   };
   // Ink is looked at from close by: once there is some on the slab the eye comes down over slab and plate, and it
   // draws back when the plate is inked and the things to lay on it are wanted.
-  const near = { on: false, eye: new THREE.Vector3(-0.3, 0.37, 0.52).applyEuler(G.rotation).add(G.position), look: new THREE.Vector3(-0.3, 0, 0.13).applyEuler(G.rotation).add(G.position) };
+  const near = { on: false, look: new THREE.Vector3(-0.3, 0, 0.14).applyEuler(G.rotation).add(G.position) }; // slab and plate, looked at closely from where you stand
   const lean = (inward: boolean) => {
     if (near.on === inward || !here()) return;
     near.on = inward;
-    if (inward) game.view(near.eye, near.look); else game.view(station.eye, station.look);
+    if (inward) game.view(station.eye, near.look, 0.7, 1.8); else game.view(station.eye, station.look, 0.7, 1);
   };
   const rubbed = () => { const d = rubCtx.getImageData(0, 0, CW, CH).data; let n = 0; for (let i = 3; i < d.length; i += 64) if (d[i] > 60) n++; return n / (d.length / 64); };
   const station: Station = {

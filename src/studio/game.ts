@@ -180,7 +180,8 @@ export class Game {
     this.renderer.setSize(w, h, false);
     this.post?.size(w, h, this.ratio);
     this.camera.aspect = w / h;
-    this.camera.fov = w < h ? 78 : 64; // a tall phone sees as much of the table as a wide screen
+    this.wide = w < h ? 78 : 64; // a tall phone sees as much of the table as a wide screen
+    this.camera.fov = this.narrowed(this.zoom);
     this.camera.updateProjectionMatrix();
     this.wake();
   }
@@ -438,12 +439,18 @@ export class Game {
   /* ---------- standing at a station ---------- */
 
   /** Moves the eye, while at a station, to look at part of it more closely or to draw back again. */
-  view(eye: THREE.Vector3, look: THREE.Vector3, seconds = 0.7) {
-    const from = this.camera.position.clone(), q0 = this.camera.quaternion.clone(), q1 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, look, new THREE.Vector3(0, 1, 0)));
-    this.tween(seconds, (k) => { this.camera.position.lerpVectors(from, eye, ease(k)); this.camera.quaternion.slerpQuaternions(q0, q1, ease(k)); });
+  view(eye: THREE.Vector3, look: THREE.Vector3, seconds = 0.7, zoom = 1) {
+    const from = this.camera.position.clone(), q0 = this.camera.quaternion.clone(), q1 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, look, new THREE.Vector3(0, 1, 0))), z0 = this.zoom;
+    this.tween(seconds, (k) => { this.camera.position.lerpVectors(from, eye, ease(k)); this.camera.quaternion.slerpQuaternions(q0, q1, ease(k)); this.zoom = z0 + (zoom - z0) * ease(k); this.camera.fov = this.narrowed(this.zoom); this.camera.updateProjectionMatrix(); });
   }
+  /** Looking closely is done as the eye does it, by attending to less, not by putting the face on the table:
+   *  the field of view narrows and the eye stays where the body has it. Arms and tools keep their true sizes. */
+  zoom = 1;
+  private wide = 64;
+  private narrowed(zoom: number) { return (2 * Math.atan(Math.tan((this.wide * Math.PI) / 360) / zoom) * 180) / Math.PI; }
   enter(s: Station) {
     if (this.station === s) return;
+    if (this.zoom !== 1) { this.zoom = 1; this.camera.fov = this.wide; this.camera.updateProjectionMatrix(); }
     if (document.pointerLockElement === this.canvas) document.exitPointerLock();
     this.station?.leave?.();
     this.station = s;
@@ -464,6 +471,7 @@ export class Game {
     s.enter?.();
   }
   stepBack() {
+    if (this.zoom !== 1) { this.zoom = 1; this.camera.fov = this.wide; this.camera.updateProjectionMatrix(); }
     const s = this.station;
     if (!s) return;
     s.leave?.();
