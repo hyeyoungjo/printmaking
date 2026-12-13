@@ -1,0 +1,1 @@
+arms.glb: "fps arms (rigged only)" from OpenGameArt (https://opengameart.org/content/fps-arms-rigged-only), released under CC0 1.0 (public domain). Converted from the FBX in the archive to GLB with Blender; nothing else changed.

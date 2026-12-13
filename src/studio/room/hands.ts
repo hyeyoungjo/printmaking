@@ -1,20 +1,21 @@
 // Your hands on the tools you use: a gloved hand (glove.ts) and the forearm of your sleeve.
 //
 // How first-person games do this, and what is taken from them here:
-//  - Only the hand and the cuff of its sleeve are shown. An arm that cannot be got exactly right is worse than none
-//    (what Valve found for Half-Life: Alyx), and here it cannot: games keep the elbow out of the picture by keeping
-//    the hand near its lower edge, while these tools go wherever the pointer goes, so an elbow, and the cut end of an
-//    upper arm, would come into view. Tried and thrown out: a tube from a fixed point (it stretched), a tube on two
-//    bones (it bent like a hose), the body model's own sleeve (its cut end showed in tatters).
-//  - The arm is still worked out, two bones of fixed length from a shoulder below the eyes, because the way the wrist
-//    lies and the cuff points come from it, and so does what is out of reach.
+//  - The arm is a model made to be a first-person arm (arms.ts): skinned to an upper-arm bone, a forearm bone, a hand
+//    and jointed fingers, so it bends where an arm bends and keeps its length. When the hand must go farther the
+//    shoulder leans after it, a hand's breadth or two and no more; what is still out of reach is not reached for.
+//    Tried before this and thrown out: a tube from a fixed point (it stretched), a tube on two bones (it bent like
+//    a hose), the body model's own sleeve (machine-rigged; its cut end showed in tatters).
+//  - The shoulder hangs below the eyes, and the eyes stay with the body: looking closely is a narrowing of the view
+//    (Game.view), so the arm keeps its true size.
 //  - A handle is not held square across the hand but slanting through it, and the hand turns about the handle until
 //    the wrist is as straight as it can be. Tools turn toward the arm that holds them (see the roller).
 //  - A reach starts slowly and ends slowly (the minimum-jerk path of Flash and Hogan), rises a little on the way, and
 //    the fingers close only as it arrives, the index first.
 import * as THREE from "three";
 import type { Game } from "../game";
-import { buildGlove, type Hold } from "./glove";
+import { buildArm, FORE, UPPER } from "./arms";
+import type { Hold } from "./glove";
 
 export interface Grip { obj: THREE.Object3D | (() => THREE.Object3D | null); on: () => boolean; at: [number, number, number]; dir: [number, number, number]; turn?: number; /** How it is held: a handle closed in the fist, a light tool between fingers and thumb, a sheet by its edge. */ hold?: Hold; /** held in the left hand */ left?: boolean }
 
@@ -27,19 +28,19 @@ export function sleeve(from: number, to: number, cloth: THREE.Material) {
 }
 export const CLOTH = () => new THREE.MeshStandardMaterial({ color: "#efe8da", roughness: 1, side: THREE.DoubleSide });
 
-/** Where a shoulder is: below the eyes, out to its side, a little behind them. Tools turn toward the arm from here. */
-export const armFrom = (game: Game, left: boolean, to = new THREE.Vector3()) => {
-  const f = game.camera.getWorldDirection(new THREE.Vector3()); f.y = 0;
-  if (f.lengthSq() < 0.01) f.set(0, 1, 0).applyQuaternion(game.camera.quaternion).setY(0); // looking straight down: the top of the view is ahead
-  f.normalize();
-  return to.copy(game.camera.position).addScaledVector(new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)), left ? -0.19 : 0.19).addScaledVector(f, 0.02).setY(game.camera.position.y - 0.23);
+/** Where an arm comes from when its hand is at `w`: a point below the lower edge of what is in view just now (so it
+ *  follows a narrowed view too), to the arm's own side, nearer the eye than the hand is. This is how first-person
+ *  games hang their arms: from the picture, so that the shoulder end is never in it. Tools turn toward this. */
+export const armFrom = (game: Game, left: boolean, w: THREE.Vector3, to = new THREE.Vector3()) => {
+  const cam = game.camera, deep = Math.max(0.3, -to.copy(w).applyMatrix4(cam.matrixWorldInverse).z - 0.2), tall = deep * Math.tan((cam.fov * Math.PI) / 360);
+  return cam.localToWorld(to.set((left ? -0.6 : 0.6) * tall * cam.aspect, -tall - 0.12, -deep));
 };
 
 export async function loadHand(game: Game, grips: Grip[]) { arm(game, grips, false); arm(game, grips, true); }
 
 function arm(game: Game, grips: Grip[], left: boolean) {
-  const L1 = 0.27, L2 = 0.235; // upper arm and forearm of someone 1.65 m tall
-  const side = left ? -1 : 1, group = new THREE.Group(), glove = buildGlove(left), seat = new THREE.Vector3(), handle = new THREE.Vector3(1, 0, 0);
+  const L1 = UPPER, L2 = FORE;
+  const side = left ? -1 : 1, group = new THREE.Group(), glove = buildArm(left), seat = new THREE.Vector3(), handle = new THREE.Vector3(1, 0, 0);
   // The sleeve: a tube from above the elbow to the wrist, knitted, closer ribbed at the cuff.
   const RINGS = 28, AROUND = 14, tube = new THREE.BufferGeometry(), tubeAt = new Float32Array(RINGS * AROUND * 3), index: number[] = [];
   for (let i = 0; i < RINGS - 1; i++) for (let j = 0; j < AROUND; j++) { const a = i * AROUND + j, b = i * AROUND + (j + 1) % AROUND, c = a + AROUND, e = b + AROUND; index.push(a, c, b, b, c, e); }
@@ -47,8 +48,7 @@ function arm(game: Game, grips: Grip[], left: boolean) {
   { const uv = new Float32Array(RINGS * AROUND * 2); for (let i = 0; i < RINGS; i++) for (let j = 0; j < AROUND; j++) { uv[(i * AROUND + j) * 2] = j / AROUND; uv[(i * AROUND + j) * 2 + 1] = i / (RINGS - 1); } tube.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); }
   const knit = (() => { const c = document.createElement("canvas"); c.width = 8; c.height = 512; const x = c.getContext("2d")!; for (let y = 0; y < 512; y++) { const cuff = y > 200, v = 128 + (cuff ? 70 : 20) * Math.sin(y * (cuff ? 1.6 : 2.4)); x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(0, y, 8, 1); } const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; return t; })();
   const cloth = new THREE.MeshStandardMaterial({ color: "#efe8da", roughness: 1, bumpMap: knit, bumpScale: 1.4, side: THREE.DoubleSide });
-  void cloth;
-  const sleeveMesh = new THREE.Mesh(tube, glove.skin), cap = new THREE.Mesh(new THREE.CircleGeometry(0.0295, 20), new THREE.MeshStandardMaterial({ color: "#0e0e10", roughness: 1, side: THREE.DoubleSide })); // the dark inside of the glove's open end
+  const sleeveMesh = new THREE.Mesh(tube, cloth), cap = new THREE.Mesh(new THREE.CircleGeometry(0.0295, 20), new THREE.MeshStandardMaterial({ color: "#0e0e10", roughness: 1, side: THREE.DoubleSide })); // the dark inside of the glove's open end
   sleeveMesh.frustumCulled = cap.frustumCulled = false;
   const curve = new THREE.CatmullRomCurve3([0, 1, 2, 3, 4].map((i) => new THREE.Vector3(i, 0, 0)), false, "centripetal");
   // from above the elbow (widest, loose cloth) down the forearm to the cuff, which is narrow and stands a little proud
@@ -65,7 +65,7 @@ function arm(game: Game, grips: Grip[], left: boolean) {
     }
     tube.attributes.position.needsUpdate = true; tube.computeVertexNormals();
   };
-  sleeveMesh.visible = cap.visible = false; // the glove ends at the wrist, and that is all there is to see
+  sleeveMesh.visible = cap.visible = false;
   group.add(sleeveMesh, cap, glove.group);
   group.visible = false;
   game.scene.add(group);
@@ -81,14 +81,14 @@ function arm(game: Game, grips: Grip[], left: boolean) {
   /** Shoulder and elbow for a wrist at `w`. The shoulder leans toward what is far; the elbow hangs below the line
    *  from shoulder to wrist, out to its side and a little back. Says whether the wrist can be reached at all. */
   const bones = (w: THREE.Vector3) => {
-    armFrom(game, left, S0);
-    game.camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() < 0.01) fwd.set(0, 1, 0).applyQuaternion(game.camera.quaternion).setY(0);
-    fwd.normalize(); right.crossVectors(fwd, up);
+    game.camera.updateMatrixWorld(); armFrom(game, left, w, S0);
     d.copy(w).sub(S0); const far = d.length(); d.normalize();
     const lean = Math.min(LEAN, Math.max(0, far - most));
     S.copy(S0).addScaledVector(d, lean);
     const span = Math.min(most, far - lean), along = (L1 * L1 - L2 * L2 + span * span) / (2 * span), out = Math.sqrt(Math.max(0, L1 * L1 - along * along));
-    n.copy(up).multiplyScalar(-0.6).addScaledVector(right, 0.6 * side).addScaledVector(fwd, -0.3);
+    // the elbow drops toward the lower edge of the picture, out to its own side
+    n.set(0.5 * side, -0.75, 0.3).applyQuaternion(game.camera.quaternion);
+    void fwd; void right; void up;
     n.addScaledVector(d, -n.dot(d)).normalize();
     E.copy(S).addScaledVector(d, along).addScaledVector(n, out);
     return far - lean <= most + 0.01;
@@ -132,12 +132,10 @@ function arm(game: Game, grips: Grip[], left: boolean) {
       if (!within) { if (goal !== 0) { goal = 0; took = 0.35; } }
       else if (goal !== 1) { goal = 1; took = Math.min(0.7, Math.max(0.3, 0.25 + 0.9 * restW.distanceTo(heldW))); }
     } else if (goal !== 0) { goal = 0; took = 0.45; }
-    // At rest the hand hangs at the side, out of the picture, fingers forward and down.
-    armFrom(game, left, S0);
-    game.camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() < 0.01) fwd.set(0, 1, 0).applyQuaternion(game.camera.quaternion).setY(0);
-    fwd.normalize(); right.crossVectors(fwd, up);
-    restW.copy(S0).addScaledVector(up, -0.4).addScaledVector(fwd, 0.2).addScaledVector(right, 0.04 * side);
-    v1.copy(fwd).multiplyScalar(0.8).addScaledVector(up, -0.6).normalize(); v2.copy(right).multiplyScalar(-side); v3.crossVectors(v2, v1).normalize(); v2.crossVectors(v1, v3);
+    // At rest the hand hangs just below the picture, on its own side, fingers forward.
+    game.camera.updateMatrixWorld();
+    { const cam = game.camera, tall = 0.45 * Math.tan((cam.fov * Math.PI) / 360); cam.localToWorld(restW.set(0.5 * side * tall * cam.aspect, -tall - 0.16, -0.45)); }
+    v1.set(0, 0.5, -0.86).applyQuaternion(game.camera.quaternion); v2.set(-side, 0, 0).applyQuaternion(game.camera.quaternion); v3.crossVectors(v2, v1).normalize(); v2.crossVectors(v1, v3);
     restQ.setFromRotationMatrix(T.makeBasis(v2, v1, v3));
     if (goal === 0 && s === 0) { if (shown) { shown = group.visible = false; return true; } return false; }
     const before = s;
@@ -146,7 +144,8 @@ function arm(game: Game, grips: Grip[], left: boolean) {
     wrist.copy(restW).lerp(heldW, k); wrist.y += 0.045 * Math.sin(Math.PI * k) * Math.min(1, restW.distanceTo(heldW) / 0.2); // it rises a little on the way
     q.copy(restQ).slerp(heldQ, k);
     glove.close(s < 0.62 ? -0.25 * Math.sin(Math.PI * s / 0.62) : (s - 0.62) / 0.38); // opening as it goes, closing as it arrives
-    glove.group.position.copy(wrist); glove.group.quaternion.copy(q);
+    bones(wrist);
+    glove.pose(S, E, wrist, q);
     // the sleeve: from past the shoulder, round the elbow, to the wrist, where it turns to meet the hand
     bones(wrist);
     // the cuff: a hand's breadth of sleeve behind the wrist, straight, pointing back along the forearm

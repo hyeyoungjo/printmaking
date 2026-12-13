@@ -577,11 +577,11 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
   // The roller turns toward the arm that holds it, handle up: nobody rolls with the handle lying flat and square to
   // the wrist. It settles a little behind the hand, so that it has some weight.
   br.g.rotation.order = "YXZ";
-  const sh = new THREE.Vector3();
+  const sh = new THREE.Vector3(), sh2 = new THREE.Vector3();
   game.ticks.push((dt) => {
     const inHand = here() && q.step === "ink" && tool.kind === "roller" && (tool.held || tool.load > 0.02 || q.slab > 0.01);
     let yaw = 0, pitch = 0;
-    if (inHand) { G.worldToLocal(armFrom(game, false, sh)); yaw = Math.max(-1, Math.min(1, Math.atan2(sh.x - br.g.position.x, sh.z - br.g.position.z) * 0.9)); pitch = -0.42; }
+    if (inHand) { G.worldToLocal(armFrom(game, false, br.g.getWorldPosition(sh2), sh)); yaw = Math.max(-1, Math.min(1, Math.atan2(sh.x - br.g.position.x, sh.z - br.g.position.z) * 0.9)); pitch = -0.42; }
     const away = br.g.position.distanceTo(tool.to), turn = Math.abs(yaw - br.g.rotation.y) + Math.abs(pitch - br.g.rotation.x);
     if (away < 0.0005 && turn < 0.002) return false;
     br.g.position.lerp(tool.to, 1 - Math.exp(-dt * Math.LN2 / 0.05));
