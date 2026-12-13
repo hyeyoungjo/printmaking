@@ -25,7 +25,7 @@ const FINGERS = ["index-finger", "middle-finger", "ring-finger", "pinky-finger"]
 let model: Promise<THREE.Group> | null = null;
 
 export function buildGlove(left = false) {
-  const g = new THREE.Group(), skin = new THREE.MeshPhysicalMaterial({ color: "#1b1c1f", roughness: 0.46, clearcoat: 0.3, clearcoatRoughness: 0.4 });
+  const g = new THREE.Group(), skin = new THREE.MeshPhysicalMaterial({ color: "#222326", roughness: 0.58, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new THREE.Color("#6a6c72") });
   const seat = new THREE.Vector3(0, 0.07, 0.03);
   let asked: Hold = "fist", pose: ((h: Hold) => void) | null = null;
   model ??= new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}studio/hand/right.glb`).then((f) => f.scene);

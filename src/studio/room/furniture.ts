@@ -30,7 +30,7 @@ function cabinet(k: Kit, v: Movers, m: Mats, w: number, d: number, h: number, ba
 
 /** Every worktop: birch with a sheet of glass on it, so ink and paint wipe off. `h` is the top of the glass. */
 function worktop(k: Kit, m: Mats, w: number, d: number, h: number) {
-  k.box(w, 0.036, d, m.birch, 0, h - 0.026, 0, { r: 0.001 });
+  k.box(w, 0.036, d, m.bench, 0, h - 0.026, 0, { r: 0.001 });
   k.box(w, 0.008, d, m.glass, 0, h - 0.004, 0, { r: 0 });
   k.box(w, 0.007, 0.0016, m.glassEdge, 0, h - 0.004, d / 2 + 0.0005, { r: 0 });
 }

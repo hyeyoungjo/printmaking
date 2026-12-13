@@ -26,7 +26,10 @@ function arm(game: Game, grips: Grip[], left: boolean) {
   const RINGS = 26, AROUND = 14, tube = new THREE.BufferGeometry(), tubeAt = new Float32Array(RINGS * AROUND * 3), index: number[] = [];
   for (let i = 0; i < RINGS - 1; i++) for (let j = 0; j < AROUND; j++) { const a = i * AROUND + j, b = i * AROUND + (j + 1) % AROUND, c = a + AROUND, e = b + AROUND; index.push(a, c, b, b, c, e); }
   tube.setAttribute("position", new THREE.BufferAttribute(tubeAt, 3)); tube.setIndex(index);
-  const cloth2 = new THREE.MeshStandardMaterial({ color: "#f2efe9", roughness: 0.96, side: THREE.DoubleSide });
+  { const uv = new Float32Array(RINGS * AROUND * 2); for (let i = 0; i < RINGS; i++) for (let j = 0; j < AROUND; j++) { uv[(i * AROUND + j) * 2] = j / AROUND; uv[(i * AROUND + j) * 2 + 1] = i / (RINGS - 1); } tube.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); }
+  // knitted cotton: fine ribs running round the arm, closer and deeper at the cuff
+  const knit = (() => { const c = document.createElement("canvas"); c.width = 8; c.height = 512; const x = c.getContext("2d")!; for (let y = 0; y < 512; y++) { const cuff = y > 476, v = 128 + (cuff ? 70 : 22) * Math.sin(y * (cuff ? 1.6 : 2.4)); x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(0, y, 8, 1); } const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; return t; })();
+  const cloth2 = new THREE.MeshStandardMaterial({ color: "#efe8da", roughness: 1, side: THREE.DoubleSide, bumpMap: knit, bumpScale: 1.4 });
   const sleeveMesh = new THREE.Mesh(tube, cloth2); sleeveMesh.frustumCulled = false;
   const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(), new THREE.Vector3(1, 0, 0), new THREE.Vector3(2, 0, 0), new THREE.Vector3(3, 0, 0), new THREE.Vector3(4, 0, 0)], false, "centripetal");
   const girth = (t: number) => (t < 0.5 ? 0.058 - 0.014 * (t / 0.5) : t < 0.93 ? 0.044 - 0.009 * ((t - 0.5) / 0.43) : 0.035 + 0.002 * Math.sin((t - 0.93) / 0.07 * Math.PI)) * (1 + 0.035 * Math.sin(t * 61) * (t > 0.3 && t < 0.92 ? 1 : 0)); // a little bunched along the forearm

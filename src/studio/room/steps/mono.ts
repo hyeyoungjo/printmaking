@@ -109,8 +109,12 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
   const SW = 0.34, SH = 0.26, S = new THREE.Vector3(-0.43, 0, 0.17), SCW = SCW0, SCH = Math.round(SCW0 * SH / SW), slabFilm = new Film(SCW, SCH);
   const slab = new THREE.Group();
   slab.position.copy(S);
-  { const glass = new THREE.Mesh(new THREE.BoxGeometry(SW + 0.02, 0.006, SH + 0.02), new THREE.MeshStandardMaterial({ color: "#eef4f2", roughness: 0.06, transparent: true, opacity: 0.55 })), edge = new THREE.Mesh(new THREE.BoxGeometry(SW + 0.021, 0.0055, 0.0015), m.glassEdge), on = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), slabFilm.material(sheen(), gloss));
-    glass.position.y = 0.003; edge.position.set(0, 0.003, (SH + 0.02) / 2); on.rotation.x = -Math.PI / 2; on.position.y = 0.0065; slab.add(glass, edge, on); }
+  { // a pane of float glass: clear from above, green at every edge, and it mirrors the lamps and the window
+    const pane = new THREE.MeshPhysicalMaterial({ color: "#f2faf7", roughness: 0.03, transparent: true, opacity: 0.07, envMap: sheen(), envMapIntensity: 0.9, depthWrite: false });
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(SW + 0.02, 0.006, SH + 0.02), pane), on = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), slabFilm.material(sheen(), gloss));
+    glass.position.y = 0.003; on.rotation.x = -Math.PI / 2; on.position.y = 0.0065; slab.add(glass, on);
+    for (const [w, d, x, z] of [[SW + 0.021, 0.0016, 0, (SH + 0.02) / 2], [SW + 0.021, 0.0016, 0, -(SH + 0.02) / 2], [0.0016, SH + 0.021, (SW + 0.02) / 2, 0], [0.0016, SH + 0.021, -(SW + 0.02) / 2, 0]]) { const e = new THREE.Mesh(new THREE.BoxGeometry(w, 0.0058, d), m.glassEdge); e.position.set(x, 0.003, z); slab.add(e); }
+  }
   G.add(slab);
   // A surface and the ink on it (ink.ts): amounts per texel, in films; 1 is a good even skin, a knife-load is dozens.
   interface Surface { film: Film; cw: number; ch: number; w: number; h: number }
@@ -119,12 +123,23 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
   const thin = (f: Surface, keep: number) => f.film.thin(keep);
   const cover = (f: Surface) => f.film.cover();
 
+  /** The top of a tin's lid: enamel, with the ink that fingers and knives have left on it. */
+  const lidTop = (hex: string) => {
+    const el = document.createElement("canvas"); el.width = el.height = 128; const x = el.getContext("2d")!;
+    x.fillStyle = "#e9e6de"; x.fillRect(0, 0, 128, 128);
+    x.strokeStyle = "rgba(120,112,100,.5)"; x.lineWidth = 2; x.beginPath(); x.arc(64, 64, 50, 0, 7); x.stroke();
+    x.fillStyle = hex;
+    for (let i = 0; i < 7; i++) { const a = Math.random() * 6.28, d = 18 + Math.random() * 40; x.globalAlpha = 0.55 + Math.random() * 0.4; x.beginPath(); x.ellipse(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 5 + Math.random() * 16, 3 + Math.random() * 9, Math.random() * 3, 0, 7); x.fill(); }
+    x.globalAlpha = 1;
+    const t = new THREE.CanvasTexture(el); t.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.4 });
+  };
   /* inks, each in its own jar */
   const colours = press ? INKS : ACRYLICS, jars: THREE.Mesh[] = [];
   colours.forEach((c, i) => {
-    const jar = new THREE.Group(), body = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, press ? 0.05 : 0.085, 24), new THREE.MeshStandardMaterial({ color: c, roughness: 0.3 }));
+    const jar = new THREE.Group(), body = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, press ? 0.05 : 0.085, 24), new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.06, envMap: sheen(), envMapIntensity: 0.5 })); // ink seen through glass
     body.position.y = press ? 0.025 : 0.0425; body.castShadow = true;
-    const lid = new THREE.Mesh(new THREE.CylinderGeometry(press ? 0.03 : 0.012, press ? 0.03 : 0.016, press ? 0.012 : 0.022, 24), press ? m.paintedSteel : m.white);
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(press ? 0.03 : 0.012, press ? 0.03 : 0.016, press ? 0.012 : 0.022, 24), press ? [m.paintedSteel, lidTop(c), m.paintedSteel] : m.white);
     lid.position.y = press ? 0.056 : 0.096;
     jar.add(body, lid);
     jar.position.set(-0.78 + (i % 2) * 0.075, 0, -0.3 + Math.floor(i / 2) * 0.085);
@@ -146,6 +161,14 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
   const baren = bambooBaren();
   baren.position.set(0.62, 0.0, -0.1);
   if (!press) G.add(baren);
+  const blob = (w: number, d: number, dark: number) => {
+    const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d")!, g = x.createRadialGradient(32, 32, 2, 32, 32, 31);
+    g.addColorStop(0, `rgba(30,22,14,${dark})`); g.addColorStop(1, "rgba(30,22,14,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+    s.rotation.x = -Math.PI / 2; s.renderOrder = 1; return s;
+  };
+  const underRoller = blob(0.2, 0.13, 0.5), underHandle = blob(0.12, 0.26, 0.38);
+  underRoller.position.set(0, 0.0012, 0.004); underHandle.position.set(0.012, 0.0012, 0.13); br.g.add(underRoller, underHandle);
   game.grips.push({ obj: br.g, on: () => game.station === station && q.step === "ink" && tool.kind === "roller" && (tool.held || tool.load > 0.02 || q.slab > 0.01), at: [0, 0.055, 0.125], dir: [0, 0, 1] });
   game.grips.push({ obj: baren, on: () => game.station === station && q.step === "rub", at: [0, 0.03, 0], dir: [1, 0, 0] });
 
