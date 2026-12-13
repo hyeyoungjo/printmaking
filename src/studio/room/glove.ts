@@ -8,19 +8,24 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 export type Hold = "fist" | "light" | "flat";
-interface Pose { fingers: [number, number, number][]; /** where the thumb's tip goes, and how much its two outer joints bend */ thumb: { to: "wrap" | "seat"; bend: [number, number] }; /** where the handle sits; "pads" puts it under the tips of the first two fingers */ seat: [number, number, number] | "pads" }
-// angles in radians: for each finger its three joints from the knuckle out
+interface Pose { fingers: [number, number, number][]; /** where the thumb's tip goes, and how much its two outer joints bend */ thumb: { to: "wrap" | "seat"; bend: [number, number] }; /** where the handle sits; "pads" puts it under the tips of the first two fingers */ seat: [number, number, number] | "pads"; /** the way the handle runs through the hand, in the glove's axes */ along: [number, number, number] }
+// Angles in degrees: for each finger (index to little) its three joints from the knuckle out. No hold curls the fingers
+// alike: they close more from the index to the little finger, as a hand does (the numbers follow the position of
+// function and the grasp ranges in the hand-surgery literature; a power grip is on a handle of 25 to 30 mm).
 const POSES: Record<Hold, Pose> = {
-  // a handle across the palm, the fingers wrapped over it and the thumb closing on them from the other side
-  fist: { fingers: [[1.15, 1.5, 0.8], [1.2, 1.55, 0.85], [1.25, 1.55, 0.85], [1.3, 1.5, 0.85]], thumb: { to: "wrap", bend: [0.45, 0.7] }, seat: [0, 0.068, 0.03] },
-  // a thin handle held by the pads of thumb, index and middle finger; the other two fingers tucked loosely under
-  light: { fingers: [[0.85, 0.95, 0.4], [0.92, 1.0, 0.45], [1.1, 1.15, 0.6], [1.2, 1.2, 0.65]], thumb: { to: "seat", bend: [0.2, 0.35] }, seat: "pads" },
+  // a handle held as a hammer is: slanting across the palm, the fingers wrapped over it, the thumb closing on them
+  fist: { fingers: [[60, 80, 40], [68, 85, 45], [75, 88, 50], [80, 90, 55]], thumb: { to: "wrap", bend: [0.45, 0.6] }, seat: [0, 0.066, 0.029], along: [1, 0.36, 0] },
+  // a thin handle between the pads of thumb, index and middle finger; the other two tucked under
+  light: { fingers: [[50, 55, 20], [55, 65, 30], [65, 75, 40], [70, 80, 45]], thumb: { to: "seat", bend: [0.2, 0.3] }, seat: "pads", along: [1, 0.18, 0] },
   // a sheet held at its edge: fingers nearly straight under it, the thumb pressing down on top
-  flat: { fingers: [[0.32, 0.25, 0.12], [0.34, 0.25, 0.12], [0.38, 0.28, 0.14], [0.42, 0.3, 0.16]], thumb: { to: "seat", bend: [0.15, 0.25] }, seat: "pads" },
+  flat: { fingers: [[22, 18, 8], [26, 20, 9], [30, 24, 10], [36, 28, 12]], thumb: { to: "seat", bend: [0.15, 0.25] }, seat: "pads", along: [1, 0, 0] },
 };
+const LOOSE = [[30, 30, 10], [40, 35, 12], [50, 40, 15], [60, 45, 18]]; // a hand at rest
+const RAD = Math.PI / 180;
 const SIZE = 0.93; // the model is a large hand; this is a small one
 // from the model's axes (fingers along -y, thumb toward -z, palm facing -x) to the glove's
 const TO_GLOVE = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, -1, 0), new THREE.Vector3(-1, 0, 0));
+const PALM = new THREE.Vector3(-1, 0, 0), TOGETHER = [Number(new URLSearchParams(typeof location === "undefined" ? "" : location.search).get("tg") ?? 7), 0, -6, -13];
 const FINGERS = ["index-finger", "middle-finger", "ring-finger", "pinky-finger"], CURL = new THREE.Vector3(0, 0, -1);
 let model: Promise<THREE.Group> | null = null;
 
@@ -47,12 +52,14 @@ export function buildGlove(left = false) {
     const about = (p: THREE.Vector3, q: THREE.Quaternion) => new THREE.Matrix4().makeTranslation(p.x, p.y, p.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).multiply(new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z));
     const put = (n: string, M: THREE.Matrix4) => { const b = bones.get(n)!; b.matrix.multiplyMatrices(M, rest.get(n)!); b.matrix.decompose(b.position, b.quaternion, b.scale); };
     const q = new THREE.Quaternion();
-    const LOOSE = [0.22, 0.3, 0.2]; // a hand at rest is a little curled
     pose = (name, amount = 1) => {
-      const p = POSES[name], tips: THREE.Vector3[] = [], mid: THREE.Vector3[] = [], k0 = amount;
+      const p = POSES[name], tips: THREE.Vector3[] = [], mid: THREE.Vector3[] = [], k0 = Math.max(0, amount);
       FINGERS.forEach((f, k) => {
-        const M = new THREE.Matrix4();
-        ["proximal", "intermediate", "distal"].forEach((part, i) => { const n = `${f}-phalanx-${part}`; M.multiply(about(at(n), q.setFromAxisAngle(CURL, LOOSE[i] + (p.fingers[k][i] - LOOSE[i]) * k0))); put(n, M); if (i === 1) mid.push(at(`${f}-phalanx-distal`).applyMatrix4(M)); });
+        // the model's fingers are spread as an open hand's are; a hand at rest or at work brings them together
+        const M = about(at(`${f}-phalanx-proximal`), new THREE.Quaternion().setFromAxisAngle(PALM, TOGETHER[k] * RAD));
+        ["proximal", "intermediate", "distal"].forEach((part, i) => { const n = `${f}-phalanx-${part}`;
+          const part2 = Math.max(-0.35, Math.min(1, amount * 1.25 - k * 0.08)); // the index closes first, the little finger last; below nothing the hand opens wider than it rests
+          M.multiply(about(at(n), q.setFromAxisAngle(CURL, (LOOSE[k][i] + (p.fingers[k][i] - LOOSE[k][i]) * part2) * RAD))); put(n, M); if (i === 1) mid.push(at(`${f}-phalanx-distal`).applyMatrix4(M)); });
         put(`${f}-tip`, M); tips.push(at(`${f}-tip`).applyMatrix4(M));
       });
       // under the pads of the first two fingers, on the side the thumb comes from
@@ -73,7 +80,9 @@ export function buildGlove(left = false) {
   /** Closes the hand in one of its holds; gives where the handle then sits, in the glove's own axes. */
   const hold = (name: Hold) => { asked = name; pose?.(name); if (shut < 1) pose?.(name, shut); return seat.clone().multiply(new THREE.Vector3(left ? -1 : 1, 1, 1)); };
   /** How far the hand has closed on what it holds: 0 is loose, 1 is the full hold. */
-  const close = (amount: number) => { const a = Math.round(amount * 40) / 40; if (a !== shut) { shut = a; pose?.(asked, a); } };
+  const close = (amount: number) => { const a = Math.round(amount * 60) / 60; if (a !== shut) { shut = a; pose?.(asked, a); } };
   if (left) g.scale.x = -1;
-  return { group: g, hold, close, skin, ready };
+  /** The way a handle runs through the hand in this hold, in the glove's axes. */
+  const along = (name: Hold) => new THREE.Vector3(...POSES[name].along).multiply(new THREE.Vector3(left ? -1 : 1, 1, 1)).normalize();
+  return { group: g, hold, close, along, skin, ready };
 }

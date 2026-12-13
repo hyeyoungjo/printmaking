@@ -1,6 +1,7 @@
 // Monotype: one print from a plate that holds no image of its own. Ink is rolled on, things are laid in it, and paper
 // takes whatever is there, once. On plexiglass it goes through the press; on a gel plate it is rubbed by hand.
 import * as THREE from "three";
+import { armFrom } from "../hands";
 import { Film, N as INK, inkOf, look } from "../ink";
 import { hiss, sfx } from "../../audio";
 import type { Game, Station } from "../../game";
@@ -573,7 +574,21 @@ export function setupMonotype(game: Game, room: Room, kind: "plexi" | "gel", asp
     },
   };
   jars.forEach((jar, i) => game.add({ obj: jar, reach: 2.2, label: () => (here() && q.step === "ink" ? "Put some of this ink on the slab" : null), use: () => { if (tool.kind === "knife") { tool.kind = "roller"; tool.held = false; } dab(colours[i], jar, () => { sfx.plop(); q.slab = cover(onSlab); tool.colour = colours[i]; if (q.inked < 0.12) lean(true); refresh(); }); } }));
-  game.ticks.push((dt) => { if (br.g.position.distanceTo(tool.to) < 0.0005) return false; br.g.position.lerp(tool.to, 1 - Math.pow(0.0002, dt)); return true; });
+  // The roller turns toward the arm that holds it, handle up: nobody rolls with the handle lying flat and square to
+  // the wrist. It settles a little behind the hand, so that it has some weight.
+  br.g.rotation.order = "YXZ";
+  const sh = new THREE.Vector3();
+  game.ticks.push((dt) => {
+    const inHand = here() && q.step === "ink" && tool.kind === "roller" && (tool.held || tool.load > 0.02 || q.slab > 0.01);
+    let yaw = 0, pitch = 0;
+    if (inHand) { G.worldToLocal(armFrom(game, false, sh)); yaw = Math.max(-1, Math.min(1, Math.atan2(sh.x - br.g.position.x, sh.z - br.g.position.z) * 0.9)); pitch = -0.42; }
+    const away = br.g.position.distanceTo(tool.to), turn = Math.abs(yaw - br.g.rotation.y) + Math.abs(pitch - br.g.rotation.x);
+    if (away < 0.0005 && turn < 0.002) return false;
+    br.g.position.lerp(tool.to, 1 - Math.exp(-dt * Math.LN2 / 0.05));
+    const k = 1 - Math.exp(-dt * Math.LN2 / 0.14);
+    br.g.rotation.y += (yaw - br.g.rotation.y) * k; br.g.rotation.x += (pitch - br.g.rotation.x) * k;
+    return true;
+  });
   const aim = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, at.d), new THREE.MeshBasicMaterial());
   aim.visible = false; aim.position.set(-0.1, 0.03, 0);
   G.add(aim);
