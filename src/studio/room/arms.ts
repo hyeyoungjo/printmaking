@@ -40,7 +40,39 @@ export function buildArm(left: boolean) {
       if (t.reduce((n, v) => n + share(v, ofHand), 0) / 3 > 0.5) hand.push(...t);
       else if (t.every((v) => share(v, (b) => ofHand(b) || /^(forearm|upper_arm)/.test(b.name)) > 0.55)) arm.push(...t); // forearm and upper arm; what hangs on the shoulder's bones is left out
     }
-    geo.setIndex([...hand, ...arm]); geo.clearGroups(); geo.addGroup(0, hand.length, 0); geo.addGroup(hand.length, arm.length, 1);
+    // A baggy hoodie sleeve over the bare arm the model comes with: the skin of the arm is pushed outward to the
+    // width of loose cloth, held in at the wrist by a ribbed cuff, bunched above the cuff where the slack gathers,
+    // and creased in folds that run round it. Done once, on the model as it stands; the bones carry it from there.
+    {
+      holder.updateMatrixWorld(true);
+      const wristAt = bone(`forearm${S}_end`).getWorldPosition(new THREE.Vector3()), elbowAt = bone(`forearm${S}`).getWorldPosition(new THREE.Vector3());
+      const axis = elbowAt.clone().sub(wristAt), len = axis.length(); axis.normalize();
+      const u = new THREE.Vector3(0, 1, 0).addScaledVector(axis, -axis.y).normalize(), v = new THREE.Vector3().crossVectors(axis, u);
+      // A skinned vertex is placed by its bones, not by the mesh's own place: where it stands now is asked of the
+      // mesh, and a push in the room is turned back into the model's own measure through the matrix it was bound with.
+      const pos = geo.attributes.position, nor = geo.attributes.normal, bound = new THREE.Matrix3().setFromMatrix4(mesh.bindMatrix), unbound = bound.clone().invert(), w0 = new THREE.Vector3(), push = new THREE.Vector3();
+      const p = new THREE.Vector3(), n = new THREE.Vector3(), seenV = new Set(hand), smooth = (a: number, b: number, x: number) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+      for (const i of new Set(arm)) {
+        mesh.getVertexPosition(i, p).applyMatrix4(mesh.matrixWorld); n.fromBufferAttribute(nor, i).applyMatrix3(bound).normalize(); w0.fromBufferAttribute(pos, i);
+        const t = p.clone().sub(wristAt).dot(axis) / len, around = Math.atan2(p.clone().sub(wristAt).dot(v), p.clone().sub(wristAt).dot(u));
+        const cuff = 0.004 + 0.0012 * Math.sin(around * 26); // ribbing
+        const loose = 0.019 + 0.011 * Math.exp(-Math.pow((t - 0.24) / 0.1, 2)) // the slack gathered above the cuff
+          + 0.0055 * Math.sin(t * 34 + 2.2 * Math.sin(around * 2 + 1)) + 0.003 * Math.sin(t * 71 + around * 3) // folds round the arm, never quite rings
+          + 0.006 * Math.max(0, -n.y) * smooth(0.2, 0.6, t); // and it hangs a little where it faces down
+        let out = cuff + (loose - cuff) * smooth(0.1, 0.17, t);
+        if (seenV.has(i)) out *= 0.3; // where sleeve meets glove it lies close
+        push.copy(n).multiplyScalar(out / SIZE).applyMatrix3(unbound); w0.add(push);
+        pos.setXYZ(i, w0.x, w0.y, w0.z);
+      }
+      pos.needsUpdate = true;
+    }
+    geo.setIndex([...hand, ...arm]); geo.computeVertexNormals();
+    { // corners that stand in the same place (the model is split along its seams) share one normal, or cloth shows facets
+      const pos = geo.attributes.position, nor = geo.attributes.normal, sum = new Map<string, number[]>(), key = (i: number) => `${Math.round(pos.getX(i) * 2e3)},${Math.round(pos.getY(i) * 2e3)},${Math.round(pos.getZ(i) * 2e3)}`;
+      for (let i = 0; i < pos.count; i++) { const k = key(i), a = sum.get(k) ?? sum.set(k, [0, 0, 0]).get(k)!; a[0] += nor.getX(i); a[1] += nor.getY(i); a[2] += nor.getZ(i); }
+      for (let i = 0; i < pos.count; i++) { const a = sum.get(key(i))!, l = Math.hypot(a[0], a[1], a[2]) || 1; nor.setXYZ(i, a[0] / l, a[1] / l, a[2] / l); }
+    }
+    geo.clearGroups(); geo.addGroup(0, hand.length, 0); geo.addGroup(hand.length, arm.length, 1);
     const glove = new THREE.MeshPhysicalMaterial({ color: "#222326", roughness: 0.58, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new THREE.Color("#6a6c72") });
     const sleeve = new THREE.MeshStandardMaterial({ color: "#efe8da", roughness: 1, transparent: true, alphaTest: 0.02 });
     // The model ends in the middle of the upper arm, and a cut end is not a thing to show: a hand's breadth above the
