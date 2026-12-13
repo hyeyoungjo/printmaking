@@ -66,28 +66,30 @@ function arm(game: Game, grips: Grip[], left: boolean) {
   };
   const F = new THREE.Vector3(), hx = new THREE.Vector3(), hy = new THREE.Vector3(), hz = new THREE.Vector3(), gx = new THREE.Vector3(), gy = new THREE.Vector3(), E2 = new THREE.Vector3(), SLANT = 0.8;
   let swing = 0.75;
+  const most = (L1 + L2) * 0.985;
   const hide = () => { if (arm.visible) { arm.visible = false; return true; } return false; };
-  game.ticks.push(() => {
+  /** Where the elbow is for a given swing of it (0 hangs straight down, a quarter turn sticks straight out). */
+  const elbowAt = (swing: number, to: THREE.Vector3) => {
+    d.copy(W).sub(S); const span = Math.min(most, d.length()); d.normalize();
+    const along = (L1 * L1 - L2 * L2 + span * span) / (2 * span), bend = Math.sqrt(Math.max(0, L1 * L1 - along * along));
+    n.copy(up).multiplyScalar(-Math.cos(swing)).addScaledVector(right, Math.sin(swing) * side);
+    n.addScaledVector(d, -n.dot(d)).normalize();
+    return to.copy(S).addScaledVector(d, along).addScaledVector(n, bend);
+  };
+  // The hand does not jump to a tool: it comes up from where it hangs, closes as it arrives, and goes back the same way.
+  let reach = 0;
+  const heldW = new THREE.Vector3(), heldQ = new THREE.Quaternion(), restW = new THREE.Vector3(), restQ = new THREE.Quaternion(), nowQ = new THREE.Quaternion(), ease = (k: number) => k * k * (3 - 2 * k);
+  game.ticks.push((dt) => {
     const g = grips.find((x) => !!x.left === left && x.on()), obj = g ? (typeof g.obj === "function" ? g.obj() : g.obj) : null;
-    if (!g || !obj) return hide();
+    let out = false;
+    if (g && obj) solve(g, obj); else out = true;
+    function solve(g: Grip, obj: THREE.Object3D) {
     take(g.hold ?? "fist");
     obj.updateWorldMatrix(true, false);
     p.set(...g.at).applyMatrix4(obj.matrixWorld);
     X.set(...g.dir).transformDirection(obj.matrixWorld);
     shoulder();
-    // The handle lies across the palm, and the fingers point on from the forearm as far as the handle allows. The
-    // forearm is not known until the arm is solved, so: guess, solve, and once more with what came out.
     Y.copy(p).sub(S).normalize();
-    const most = (L1 + L2) * 0.985;
-    let out = false;
-    /** Where the elbow is for a given swing of it (0 hangs straight down, a quarter turn sticks straight out). */
-    const elbowAt = (swing: number, to: THREE.Vector3) => {
-      d.copy(W).sub(S); const reach = Math.min(most, d.length()); d.normalize();
-      const along = (L1 * L1 - L2 * L2 + reach * reach) / (2 * reach), bend = Math.sqrt(Math.max(0, L1 * L1 - along * along));
-      n.copy(up).multiplyScalar(-Math.cos(swing)).addScaledVector(right, Math.sin(swing) * side);
-      n.addScaledVector(d, -n.dot(d)).normalize();
-      return to.copy(S).addScaledVector(d, along).addScaledVector(n, bend);
-    };
     /** The hand on the handle for a forearm coming from `from`: across the palm if it can be, slanted across it when
      *  handle and forearm run the same way, as a hammer is held. Gives how far the wrist is then bent. */
     const grasp = (from: THREE.Vector3, write: boolean) => {
@@ -119,13 +121,29 @@ function arm(game: Game, grips: Grip[], left: boolean) {
       elbowAt(swing, E);
     }
     grasp(E, true); W.copy(seat).applyQuaternion(q).negate().add(p);
-    if (out) return hide();
+    heldW.copy(W); heldQ.copy(q);
+    }
+    const want = out ? 0 : 1;
+    if (out && reach < 0.01) { reach = 0; return hide(); }
+    if (!arm.visible && !out) reach = Math.max(reach, 0.02);
+    reach += (want - reach) * (1 - Math.exp(-dt * (want ? 11 : 8)));
+    if (Math.abs(want - reach) < 0.004) reach = want;
+    // where the hand hangs when it holds nothing: low at the side, just out of sight, fingers forward and down
+    shoulder();
+    restW.copy(S).addScaledVector(up, -0.32).addScaledVector(fwd, 0.3).addScaledVector(right, 0.03 * side);
+    gy.copy(fwd).multiplyScalar(0.8).addScaledVector(up, -0.6).normalize(); gx.copy(right).multiplyScalar(-side); hz.crossVectors(gx, gy).normalize(); gx.crossVectors(gy, hz);
+    restQ.setFromRotationMatrix(T.makeBasis(gx, gy, hz));
+    const k = ease(reach);
+    W.copy(restW).lerp(heldW, k); nowQ.copy(restQ).slerp(heldQ, k); q.copy(nowQ);
+    if (W.distanceTo(S) > most) S.sub(W).setLength(most).add(W);
+    elbowAt(swing, E);
+    glove.close(Math.max(0, (reach - 0.45) / 0.55)); // the fingers close over the last part of the way
     glove.group.position.copy(W); glove.group.quaternion.copy(q);
     d.copy(S).sub(E).normalize(); far.copy(S).addScaledVector(d, 0.3); // the sleeve runs on past the shoulder, out of sight
     gy.set(0, 1, 0).applyQuaternion(q); F.copy(W).sub(E).normalize();
     c.copy(W).addScaledVector(F.multiplyScalar(0.6).addScaledVector(gy, 0.4).normalize(), -0.07); // the cuff turns to meet the hand
     drape(far, S, E, c, W);
     arm.visible = true;
-    return false;
+    return reach !== want;
   });
 }

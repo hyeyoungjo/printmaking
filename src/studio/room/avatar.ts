@@ -1,6 +1,7 @@
 // You. One skeleton, two bodies on it: without a head for your own eyes, whole for the mirror. The movements are
 // recorded ones (walking, standing), blended by how fast you go.
 import * as THREE from "three";
+import { buildGlove } from "./glove";
 import { loadModel } from "./models";
 
 export const MIRROR_ONLY = 1, OWN_EYES = 2; // layers: the mirror draws the first, the player's camera the second
@@ -46,6 +47,28 @@ export async function loadAvatar(): Promise<Avatar | null> {
   body.parent!.add(own);
   body.layers.set(MIRROR_ONLY);
   own.layers.set(OWN_EYES);
+  // The model's hands are lumps with the fingers run together. They come off at the wrist, and a jointed gloved hand
+  // (glove.ts) goes on each hand bone in their place, hanging loose: seen in the mirror and when you look down.
+  for (const mesh of [body, own]) {
+    const geo = mesh.geometry === body.geometry && mesh !== body ? mesh.geometry : (mesh.geometry = mesh.geometry.clone()), si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, idx = geo.index!, keep: number[] = [];
+    const hands = new Set(body.skeleton.bones.map((b, i) => (/(Left|Right)Hand/.test(b.name) ? i : -1)).filter((i) => i >= 0));
+    const onHand = (v: number) => { let w = 0; for (let j = 0; j < 4; j++) if (hands.has(si.getComponent(v, j))) w += sw.getComponent(v, j); return w > 0.5; };
+    for (let i = 0; i < idx.count; i += 3) { const t = [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)]; if (!t.every(onHand)) keep.push(...t); }
+    geo.setIndex(keep);
+  }
+  group.updateMatrixWorld(true);
+  for (const left of [false, true]) {
+    const side = left ? "Left" : "Right", hb = bone(`${side}Hand`);
+    if (!hb || !bone(`${side}HandMiddle1`)) continue;
+    const at = p(`${side}Hand`), y = p(`${side}HandMiddle1`).sub(at).normalize(), x = left ? p(`${side}HandPinky1`).sub(p(`${side}HandIndex1`)) : p(`${side}HandIndex1`).sub(p(`${side}HandPinky1`));
+    x.addScaledVector(y, -x.dot(y)).normalize();
+    const holder = new THREE.Group(), glove = buildGlove(left);
+    holder.matrixAutoUpdate = false;
+    holder.matrix.copy(hb.matrixWorld).invert().multiply(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)).setPosition(at));
+    glove.hold("fist"); glove.close(0);
+    holder.add(glove.group); hb.add(holder);
+    void glove.ready.then(() => glove.group.traverse((o) => { o.layers.set(MIRROR_ONLY); o.layers.enable(OWN_EYES); }));
+  }
   // The model has no clothes under the hair. Where the hair was, the hoodie goes on: a soft white form just inside it.
   const chest = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.MeshStandardMaterial({ color: "#efedeb", roughness: 1 }));
   chest.scale.set(0.185, 0.15, 0.105);

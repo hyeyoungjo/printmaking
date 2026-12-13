@@ -27,7 +27,7 @@ let model: Promise<THREE.Group> | null = null;
 export function buildGlove(left = false) {
   const g = new THREE.Group(), skin = new THREE.MeshPhysicalMaterial({ color: "#222326", roughness: 0.58, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new THREE.Color("#6a6c72") });
   const seat = new THREE.Vector3(0, 0.07, 0.03);
-  let asked: Hold = "fist", pose: ((h: Hold) => void) | null = null;
+  let asked: Hold = "fist", shut = 1, pose: ((h: Hold, amount?: number) => void) | null = null;
   model ??= new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}studio/hand/right.glb`).then((f) => f.scene);
   const ready = model.then((scene) => {
     const hand = scene.clone(true) as THREE.Group, bones = new Map<string, THREE.Bone>();
@@ -47,11 +47,12 @@ export function buildGlove(left = false) {
     const about = (p: THREE.Vector3, q: THREE.Quaternion) => new THREE.Matrix4().makeTranslation(p.x, p.y, p.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).multiply(new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z));
     const put = (n: string, M: THREE.Matrix4) => { const b = bones.get(n)!; b.matrix.multiplyMatrices(M, rest.get(n)!); b.matrix.decompose(b.position, b.quaternion, b.scale); };
     const q = new THREE.Quaternion();
-    pose = (name) => {
-      const p = POSES[name], tips: THREE.Vector3[] = [], mid: THREE.Vector3[] = [];
+    const LOOSE = [0.22, 0.3, 0.2]; // a hand at rest is a little curled
+    pose = (name, amount = 1) => {
+      const p = POSES[name], tips: THREE.Vector3[] = [], mid: THREE.Vector3[] = [], k0 = amount;
       FINGERS.forEach((f, k) => {
         const M = new THREE.Matrix4();
-        ["proximal", "intermediate", "distal"].forEach((part, i) => { const n = `${f}-phalanx-${part}`; M.multiply(about(at(n), q.setFromAxisAngle(CURL, p.fingers[k][i]))); put(n, M); if (i === 1) mid.push(at(`${f}-phalanx-distal`).applyMatrix4(M)); });
+        ["proximal", "intermediate", "distal"].forEach((part, i) => { const n = `${f}-phalanx-${part}`; M.multiply(about(at(n), q.setFromAxisAngle(CURL, LOOSE[i] + (p.fingers[k][i] - LOOSE[i]) * k0))); put(n, M); if (i === 1) mid.push(at(`${f}-phalanx-distal`).applyMatrix4(M)); });
         put(`${f}-tip`, M); tips.push(at(`${f}-tip`).applyMatrix4(M));
       });
       // under the pads of the first two fingers, on the side the thumb comes from
@@ -61,16 +62,18 @@ export function buildGlove(left = false) {
       const to = p.thumb.to === "seat" ? s : mid[0].clone().lerp(mid[1], 0.35).add(new THREE.Vector3(-0.012, 0, -0.004)), [b1, b2] = p.thumb.bend; // wrapped: over the middle of the first two fingers, outside them
       const straight = at("thumb-tip").sub(base).normalize(), dir = to.clone().sub(base).normalize();
       const axis = new THREE.Vector3().crossVectors(straight, at("index-finger-phalanx-proximal").sub(at("thumb-phalanx-distal")).normalize()).normalize();
-      const swing = new THREE.Quaternion().setFromUnitVectors(straight, dir).multiply(new THREE.Quaternion().setFromAxisAngle(axis, -(b1 * 0.6 + b2 * 0.28))); // leaning back by what the bends bring forward
+      const swing = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(straight, dir).multiply(new THREE.Quaternion().setFromAxisAngle(axis, -(b1 * 0.6 + b2 * 0.28))), k0); // leaning back by what the bends bring forward; less of all of it while the hand is still closing
       const M = about(base, swing); put("thumb-metacarpal", M);
-      M.multiply(about(at("thumb-phalanx-proximal"), q.setFromAxisAngle(axis, b1))); put("thumb-phalanx-proximal", M);
-      M.multiply(about(at("thumb-phalanx-distal"), q.setFromAxisAngle(axis, b2))); put("thumb-phalanx-distal", M); put("thumb-tip", M);
-      seat.copy(toGlove(s));
+      M.multiply(about(at("thumb-phalanx-proximal"), q.setFromAxisAngle(axis, b1 * k0))); put("thumb-phalanx-proximal", M);
+      M.multiply(about(at("thumb-phalanx-distal"), q.setFromAxisAngle(axis, b2 * k0))); put("thumb-phalanx-distal", M); put("thumb-tip", M);
+      if (amount === 1) seat.copy(toGlove(s));
     };
-    pose(asked);
+    pose(asked); if (shut < 1) pose(asked, shut);
   });
   /** Closes the hand in one of its holds; gives where the handle then sits, in the glove's own axes. */
-  const hold = (name: Hold) => { asked = name; pose?.(name); return seat.clone().multiply(new THREE.Vector3(left ? -1 : 1, 1, 1)); };
+  const hold = (name: Hold) => { asked = name; pose?.(name); if (shut < 1) pose?.(name, shut); return seat.clone().multiply(new THREE.Vector3(left ? -1 : 1, 1, 1)); };
+  /** How far the hand has closed on what it holds: 0 is loose, 1 is the full hold. */
+  const close = (amount: number) => { const a = Math.round(amount * 40) / 40; if (a !== shut) { shut = a; pose?.(asked, a); } };
   if (left) g.scale.x = -1;
-  return { group: g, hold, skin, ready };
+  return { group: g, hold, close, skin, ready };
 }

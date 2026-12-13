@@ -7,6 +7,7 @@ import { keepPrints } from "./steps/keep";
 import { EYES, OWN_EYES, loadAvatar } from "./avatar";
 import { loadHand } from "./hands";
 import { ITEMS, wx, wz } from "./plan";
+import { shade } from "./post";
 import { buildRoom, type Room } from "./room";
 
 export function startRoom(canvas: HTMLCanvasElement, projectId?: string) {
@@ -25,6 +26,7 @@ export function startRoom(canvas: HTMLCanvasElement, projectId?: string) {
   // whatever is carried is held by its lower edge
   game.grips.push({ obj: () => game.hand.children.find((c) => c.visible) ?? null, on: () => game.hud.mode === "walk" && game.hand.children.some((c) => c.visible), at: [0.07, -0.13, 0.004], dir: [1, 0, 0] });
   game.ticks.push((dt) => room.tick(dt, game.pos));
+  shade(game);
   room.use(game);
   keepPrints(game, room);
   const process = loadFilms(projectId).then((films) => setupRoomCyanotype(game, room, films));

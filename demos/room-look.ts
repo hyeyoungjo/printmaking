@@ -4,7 +4,7 @@ const O = (process.env.OUT ?? '.') + '/', only = process.env.ONLY?.split(',');
 const b = await chromium.launch({ channel: 'chrome', args: process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--use-angle=metal'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 760 } });
 p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log('LOG', m.text().slice(0, 500)));
-const t0 = Date.now(); await p.goto('http://localhost:5179/?room#/studio');
+const t0 = Date.now(); await p.goto('http://localhost:5179/?room' + (process.env.Q ?? '') + '#/studio');
 await p.waitForFunction('window.__studio && !document.querySelector(".st-later")', undefined, { timeout: 180000 }); console.log('opened in ms', Date.now() - t0);
 // plan x, plan y, yaw (0 = toward the back wall, + = left), pitch
 const V: Record<string, [number, number, number, number]> = {

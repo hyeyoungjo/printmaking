@@ -165,6 +165,9 @@ export class Game {
     this.renderer.dispose();
   }
 
+  /** A way of drawing the frame other than straight to the screen (the room adds shade where things meet). */
+  post: { render: () => void; size: (w: number, h: number, ratio: number) => void } | null = null;
+
   /* ---------- drawing only when something moves ---------- */
 
   wake(seconds = 0.25) { this.awakeUntil = Math.max(this.awakeUntil, performance.now() + seconds * 1000); }
@@ -175,6 +178,7 @@ export class Game {
     const el = this.canvas.parentElement!, w = el.clientWidth || 1, h = el.clientHeight || 1;
     this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(w, h, false);
+    this.post?.size(w, h, this.ratio);
     this.camera.aspect = w / h;
     this.camera.fov = w < h ? 78 : 64; // a tall phone sees as much of the table as a wide screen
     this.camera.updateProjectionMatrix();
@@ -199,7 +203,7 @@ export class Game {
     if (!active) { this.slow = this.fast = 0; return; }
     for (const h of this.hand.children) if (h.userData.hand) h.visible = this.hud.mode === "walk" && this.hand.children.some((c) => !c.userData.hand && c.visible && Math.sign(c.position.x) === h.userData.hand);
     this.pose();
-    this.renderer.render(this.scene, this.camera);
+    if (this.post) this.post.render(); else this.renderer.render(this.scene, this.camera);
     this.overlay();
     this.stats.frames++;
     if (gap < 200) this.adapt(gap);
