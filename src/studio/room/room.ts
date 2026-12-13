@@ -1,4 +1,5 @@
 // The new studio: walls, light and furniture, all read from the plan.
+import { livedIn } from "./lived";
 import * as THREE from "three";
 import { cloth } from "../textures";
 import type { Rect, World } from "../world";
@@ -187,11 +188,11 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   ["cyano-lace", "screen-maple", "gel-violet"].forEach((f, i) => hang(f, wx(5.55 + i * 0.7), 1.62, Z0, 0));
   ["cyano-monstera", "plexi-ochre"].forEach((f, i) => hang(f, wx(8.3 + i * 0.7), 1.62, Z0, 0));
   const bd = spot("board");
-  for (const [file, dz] of [["print-cyanotype.jpg", -0.5], ["print-screen.jpg", 0.45]] as const) {
+  for (const [file, dz] of [["print-cyanotype.jpg", 0.08], ["print-screen.jpg", 0.72]] as const) {
     const tex = loadTex.load(`${import.meta.env.BASE_URL}samples/${file}`, () => scene.userData.wake?.());
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const p = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.62), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }));
-    p.position.set(X1 - 0.027, 1.64, bd.z + dz); p.rotation.y = -Math.PI / 2;
+    p.position.set(X1 - 0.032, 1.64, bd.z + dz); p.rotation.y = -Math.PI / 2; // in front of the board's face, not a millimeter behind it
     add(p);
   }
 
@@ -204,11 +205,11 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
 
   /* light: the day from the right, lines of LED above, and red behind the curtain */
   const skylight = add(new THREE.HemisphereLight("#f1f5ff", "#d6cfc5", 0.22));
-  const sun = add(new THREE.DirectionalLight("#fff7ec", 2.9));
+  const sun = add(new THREE.DirectionalLight("#fff5e6", 3.5));
   sun.position.set(X1 + 6, 6.4, wz(0.2)); sun.target.position.set(wx(8.4), 0, wz(2.7));
   const above = add(new THREE.DirectionalLight("#fffdf8", 0.8)); // stands for all the lamps together: soft shadows straight down
   above.position.set(0.8, 8, 0.5); above.target.position.set(0, 0, 0);
-  for (const [l, size, r] of [[sun, 2048, 2.2], [above, 2048, 5]] as const) {
+  for (const [l, size, r] of [[sun, 2048, 1.3], [above, 2048, 5]] as const) {
     l.castShadow = true; l.shadow.mapSize.set(size, size); l.shadow.radius = r; l.shadow.bias = -0.0006; l.shadow.normalBias = 0.025;
     const c = l.shadow.camera; c.left = -7.2; c.right = 7.2; c.top = 6.2; c.bottom = -6.2; c.near = 0.5; c.far = 20;
     add(l.target);
@@ -249,6 +250,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer): Room {
   add(curtain);
   k.cyl(0.011, cw + 0.16, m.chrome, (door.x0 + door.x1) / 2, door.h + 0.045, Z1 - 0.05, { rz: Math.PI / 2 });
 
+  livedIn(k, m, { add, wx, wz, X1, Z0, board: { z: spot("board").z, w: ITEMS.board.d } });
   k.build(scene);
   movers.build(scene);
 
