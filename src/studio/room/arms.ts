@@ -42,7 +42,7 @@ function cut(phi: number, v: number, out: THREE.Vector3) {
 let shape: THREE.BufferGeometry | null = null;
 function sleeveShape() {
   if (shape) return shape;
-  const A = 160, R = 300, n = (A + 1) * (R + 1), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), uv = new Float32Array(n * 2), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), index: number[] = [];
+  const A = 160, R = 300, n = (A + 1) * (R + 1), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), uv = new Float32Array(n * 2), far = new Float32Array(n), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), index: number[] = [];
   const p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   for (let j = 0; j <= R; j++) for (let i = 0; i <= A; i++) {
     const phi = (i / A) * Math.PI * 2, v = -LIP + (j / R) * (LONG + LIP), o = j * (A + 1) + i, fold = cut(phi, v, p), s = Math.max(0, v);
@@ -50,7 +50,7 @@ function sleeveShape() {
     cut(phi + 0.004, v, a); cut(phi - 0.004, v, c); a.sub(c); cut(phi, v + 0.0006, b); cut(phi, v - 0.0006, c); b.sub(c); // v never crosses 0 by this step's choice of rows
     c.crossVectors(b, a).normalize(); nor.set([c.x, c.y, c.z], o * 3);
     const shade = (1 - 0.34 * sm(0, 0.005, -fold)) * (1 - 0.3 * Math.exp(-(((s - CUFF - 0.004) / 0.004) ** 2))) * (v < 0 ? 0.55 : 1);
-    col.set([shade, shade, shade], o * 3); uv.set([i / A, s / LONG], o * 2);
+    col.set([shade, shade, shade], o * 3); uv.set([i / A, s / LONG], o * 2); far[o] = s;
     const fore = sm(-0.05, 0.05, p.y); si.set([0, 1, 0, 0], o * 4); sw.set([1 - fore, fore, 0, 0], o * 4);
     if (i < A && j < R) index.push(o, o + 1, o + A + 1, o + 1, o + A + 2, o + A + 1);
   }
@@ -62,7 +62,7 @@ function sleeveShape() {
     if (face.x * pos[o * 3] + face.z * pos[o * 3 + 2] < 0) for (let i = 0; i < index.length; i += 3) { const x = index[i + 1]; index[i + 1] = index[i + 2]; index[i + 2] = x; }
   }
   shape = new THREE.BufferGeometry();
-  shape.setAttribute("position", new THREE.BufferAttribute(pos, 3)); shape.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); shape.setAttribute("color", new THREE.BufferAttribute(col, 3)); shape.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  shape.setAttribute("position", new THREE.BufferAttribute(pos, 3)); shape.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); shape.setAttribute("color", new THREE.BufferAttribute(col, 3)); shape.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); shape.setAttribute("along", new THREE.BufferAttribute(far, 1));
   shape.setAttribute("skinIndex", new THREE.BufferAttribute(si, 4)); shape.setAttribute("skinWeight", new THREE.BufferAttribute(sw, 4)); shape.setIndex(index);
   return shape;
 }
@@ -123,12 +123,12 @@ export function buildArm(left: boolean) {
     // The sleeve is its own mesh (sleeveShape below), hung on two bones of its own that meet at the elbow. They do
     // not turn with the hand, as cloth does not, and each keeps its underside toward the floor, where cloth hangs.
     const sleeve = new THREE.MeshPhysicalMaterial({ color: "#e6dcc8", roughness: 0.95, sheen: 1, sheenRoughness: 0.7, sheenColor: new THREE.Color("#fff1da"), normalMap: weave(), normalScale: new THREE.Vector2(0.9, 0.9), vertexColors: true, side: THREE.DoubleSide, transparent: true, alphaTest: 0.02 });
-    // Its open end is at the shoulder, which is hung below the picture's edge (hands.ts); should it ever show, it thins away.
+    // Its open end is at the shoulder, which is hung below the picture's edge (hands.ts); should it ever show, it thins away
+    // there, measured along the cloth itself.
     sleeve.customProgramCacheKey = () => `arm-${S}`;
     sleeve.onBeforeCompile = (sh) => {
-      sh.uniforms.armElbow = fade.elbow; sh.uniforms.armUp = fade.up;
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vArmW;").replace("#include <project_vertex>", "#include <project_vertex>\n  vArmW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vArmW; uniform vec3 armElbow; uniform vec3 armUp;").replace("#include <alphatest_fragment>", `diffuseColor.a *= 1.0 - smoothstep(${(UPPER - 0.03).toFixed(3)}, ${(UPPER + 0.04).toFixed(3)}, dot(vArmW - armElbow, armUp));\n#include <alphatest_fragment>`);
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float along; varying float vAlong;").replace("#include <project_vertex>", "#include <project_vertex>\n  vAlong = along;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vAlong;").replace("#include <alphatest_fragment>", `diffuseColor.a *= 1.0 - smoothstep(${(WRIST + UPPER - 0.03).toFixed(3)}, ${(WRIST + UPPER + 0.04).toFixed(3)}, vAlong);\n#include <alphatest_fragment>`);
     };
     const bU = new THREE.Bone(), bF = new THREE.Bone(), cloth = new THREE.SkinnedMesh(sleeveShape(), sleeve);
     group.add(bU, bF, cloth); cloth.bind(new THREE.Skeleton([bU, bF], [new THREE.Matrix4(), new THREE.Matrix4()]), new THREE.Matrix4());

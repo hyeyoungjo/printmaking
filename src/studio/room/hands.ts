@@ -32,7 +32,7 @@ export const CLOTH = () => new THREE.MeshStandardMaterial({ color: "#efe8da", ro
  *  follows a narrowed view too), to the arm's own side, nearer the eye than the hand is. This is how first-person
  *  games hang their arms: from the picture, so that the shoulder end is never in it. Tools turn toward this. */
 export const armFrom = (game: Game, left: boolean, w: THREE.Vector3, to = new THREE.Vector3()) => {
-  const cam = game.camera, deep = Math.max(0.3, -to.copy(w).applyMatrix4(cam.matrixWorldInverse).z - 0.2), tall = deep * Math.tan((cam.fov * Math.PI) / 360);
+  const cam = game.camera, deep = Math.max(0.3, -to.copy(w).applyMatrix4(cam.matrixWorldInverse).z - 0.2), tall = deep * Math.tan((cam.fov * Math.PI) / 360) * game.zoom; // below the picture as it is unzoomed: looking closer does not move the shoulder, and the sleeve now runs all the way to it
   return cam.localToWorld(to.set((left ? -0.6 : 0.6) * tall * cam.aspect, -tall - 0.12, -deep));
 };
 
