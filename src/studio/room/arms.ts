@@ -17,6 +17,80 @@ const BEND: Record<Hold, { fingers: number[][]; thumb: number[]; seat: [number, 
   light: { fingers: [[26, 34, 14], [30, 40, 20], [40, 48, 28], [44, 50, 30]], thumb: [10, 14, 18], seat: "pads", along: [1, 0.18, 0] },
   flat: { fingers: [[2, 0, 0], [4, 0, 0], [8, 2, 0], [12, 4, 0]], thumb: [6, 8, 10], seat: "pads", along: [1, 0, 0] },
 };
+
+// ---- The sleeve of a baggy hoodie, made as cloth is cut: a ribbed cuff that holds the wrist, the body gathered into
+// it and puffing over the seam, the slack of a sleeve too long stacked in soft rolls above the cuff, long folds
+// draped down the forearm, a bunch inside the elbow, and the whole hanging below the arm it is on.
+// Its own axes: +y from the elbow (0) to the wrist, the upper arm along -y, +z the side that is up.
+const CUFF = 0.052, WRIST = FORE + 0.004, TOP = UPPER + 0.05, LIP = 0.006, LONG = WRIST + TOP;
+const sm = (a: number, b: number, x: number) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+const crease = (x: number) => 0.5 - Math.pow(Math.abs(Math.sin(x / 2)), 0.8); // round on top, sharp in the valley, as a fold is
+/** A point of the sleeve: `phi` round it, `v` metres from the cuff's edge toward the shoulder (below 0, the edge turned in). Gives how deep in a fold it is. */
+function cut(phi: number, v: number, out: THREE.Vector3) {
+  const lip = v < 0 ? -v / LIP : 0, s = v < 0 ? lip * 0.004 : v, sn = Math.sin(phi);
+  const k = sm(CUFF - 0.002, CUFF + 0.016, s);
+  const cuffR = 0.0345 + 0.0025 * sm(0.03, CUFF, s) + 0.001 * Math.exp(-s / 0.003) - 0.0045 * Math.sqrt(lip);
+  const bodyR = 0.066 + 0.008 * sm(CUFF, 0.3, s) + 0.005 * sm(0.3, 0.5, s) + 0.009 * Math.exp(-(((s - 0.09) / 0.035) ** 2));
+  const full = 1 + k * (0.12 * Math.pow(Math.max(0, -sn), 1.5) - 0.05 * Math.max(0, sn)); // fuller below, lying on the arm above
+  const stack = crease(s * 150 + 2.6 * Math.sin(phi + 0.8) + 1.3 * Math.sin(2 * phi + 2.1) + 0.6 * Math.sin(3 * phi + s * 40)) * 0.0075 * Math.exp(-Math.max(0, s - 0.07) / 0.05) * (0.55 + 0.45 * Math.sin(phi + 1));
+  const drape = 0.0055 * Math.sin(2 * phi + s * 19 + 0.5) * sm(0.09, 0.18, s) + 0.0032 * Math.sin(3 * phi - s * 37 + 1.3) * sm(0.1, 0.22, s) + 0.002 * crease(4 * phi + s * 55) * sm(0.1, 0.2, s);
+  const d = s - WRIST, elbow = crease(d * 210 + 0.9 * Math.sin(phi)) * 0.008 * Math.exp(-((d / 0.06) ** 2)) * (0.5 + 0.5 * sn);
+  const fold = k * (stack + drape + elbow), r = (cuffR + (bodyR - cuffR) * k) * full + fold;
+  out.set(Math.cos(phi) * r, WRIST - s, sn * r - 0.02 * sm(CUFF, 0.14, s));
+  return fold;
+}
+let shape: THREE.BufferGeometry | null = null;
+function sleeveShape() {
+  if (shape) return shape;
+  const A = 160, R = 300, n = (A + 1) * (R + 1), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), uv = new Float32Array(n * 2), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), index: number[] = [];
+  const p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let j = 0; j <= R; j++) for (let i = 0; i <= A; i++) {
+    const phi = (i / A) * Math.PI * 2, v = -LIP + (j / R) * (LONG + LIP), o = j * (A + 1) + i, fold = cut(phi, v, p), s = Math.max(0, v);
+    pos.set([p.x, p.y, p.z], o * 3);
+    cut(phi + 0.004, v, a); cut(phi - 0.004, v, c); a.sub(c); cut(phi, v + 0.0006, b); cut(phi, v - 0.0006, c); b.sub(c); // v never crosses 0 by this step's choice of rows
+    c.crossVectors(b, a).normalize(); nor.set([c.x, c.y, c.z], o * 3);
+    const shade = (1 - 0.34 * sm(0, 0.005, -fold)) * (1 - 0.3 * Math.exp(-(((s - CUFF - 0.004) / 0.004) ** 2))) * (v < 0 ? 0.55 : 1);
+    col.set([shade, shade, shade], o * 3); uv.set([i / A, s / LONG], o * 2);
+    const fore = sm(-0.05, 0.05, p.y); si.set([0, 1, 0, 0], o * 4); sw.set([1 - fore, fore, 0, 0], o * 4);
+    if (i < A && j < R) index.push(o, o + 1, o + A + 1, o + 1, o + A + 2, o + A + 1);
+  }
+  // which way is out is settled once, in the middle of the forearm, and holds for the whole cloth
+  const mid = (Math.round(R * 0.3)) * (A + 1), out = nor[mid * 3] * pos[mid * 3] + nor[mid * 3 + 2] * pos[mid * 3 + 2];
+  if (out < 0) for (let i = 0; i < nor.length; i++) nor[i] = -nor[i];
+  { // and the triangles wound to face the same way
+    const t = (o: number) => new THREE.Vector3(pos[o * 3], pos[o * 3 + 1], pos[o * 3 + 2]), o = mid, face = t(o + 1).sub(t(o)).cross(t(o + A + 1).sub(t(o)));
+    if (face.x * pos[o * 3] + face.z * pos[o * 3 + 2] < 0) for (let i = 0; i < index.length; i += 3) { const x = index[i + 1]; index[i + 1] = index[i + 2]; index[i + 2] = x; }
+  }
+  shape = new THREE.BufferGeometry();
+  shape.setAttribute("position", new THREE.BufferAttribute(pos, 3)); shape.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); shape.setAttribute("color", new THREE.BufferAttribute(col, 3)); shape.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  shape.setAttribute("skinIndex", new THREE.BufferAttribute(si, 4)); shape.setAttribute("skinWeight", new THREE.BufferAttribute(sw, 4)); shape.setIndex(index);
+  return shape;
+}
+// The cloth's fine relief, as a normal map over the whole sleeve: the cuff's ribs, the seam's stitches, and on the
+// body the grain of knitted fleece with the small creases worn cloth keeps.
+let relief: THREE.DataTexture | null = null;
+function weave() {
+  if (relief) return relief;
+  const N = 1024, h = new Float32Array(N * N), rnd = (x: number, y: number) => { const t = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return t - Math.floor(t); };
+  const noise = (x: number, y: number, wrap: number) => { // value noise that closes on itself round the sleeve
+    const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy), w = (i: number) => ((i % wrap) + wrap) % wrap;
+    const a = rnd(w(x0), y0), b = rnd(w(x0 + 1), y0), c = rnd(w(x0), y0 + 1), d = rnd(w(x0 + 1), y0 + 1);
+    return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+  };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const s = (y / N) * LONG, rib = Math.pow(0.5 + 0.5 * Math.cos((x / N) * Math.PI * 2 * 52), 0.6) * 1.1;
+    const body = 0.5 * noise(x / 64, y / 40, 16) + 0.28 * noise(x / 16, y / 12, 64) + 0.2 * noise(x / 2, y / 3, 512) + 0.06 * Math.cos(x * Math.PI / 2);
+    const k = sm(CUFF - 0.003, CUFF + 0.003, s), stitch = 0.5 * Math.exp(-(((s - CUFF) / 0.0012) ** 2)) * (0.6 + 0.4 * Math.cos(x * Math.PI / 5));
+    h[y * N + x] = rib * (1 - k) + body * k - stitch;
+  }
+  const px = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const dx = (h[y * N + (x + 1) % N] - h[y * N + (x + N - 1) % N]) * 2.2, dy = (h[Math.min(N - 1, y + 1) * N + x] - h[Math.max(0, y - 1) * N + x]) * 2.2, l = Math.hypot(dx, dy, 1), o = (y * N + x) * 4;
+    px[o] = (-dx / l * 0.5 + 0.5) * 255; px[o + 1] = (-dy / l * 0.5 + 0.5) * 255; px[o + 2] = (1 / l * 0.5 + 0.5) * 255; px[o + 3] = 255;
+  }
+  relief = new THREE.DataTexture(px, N, N, THREE.RGBAFormat); relief.wrapS = THREE.RepeatWrapping; relief.generateMipmaps = true; relief.minFilter = THREE.LinearMipmapLinearFilter; relief.magFilter = THREE.LinearFilter; relief.anisotropy = 8; relief.needsUpdate = true;
+  return relief;
+}
 let model: Promise<THREE.Group | null> | null = null;
 
 export function buildArm(left: boolean) {
@@ -34,56 +108,39 @@ export function buildArm(left: boolean) {
     const mine = (b: THREE.Bone) => new RegExp(`${S}(_end|control)?$`).test(b.name), ofHand = (b: THREE.Bone) => /^(hand|palm|f_|thumb)/.test(b.name);
     const geo = mesh.geometry.clone(), si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, idx = geo.index!, hand: number[] = [], arm: number[] = [];
     const share = (v: number, test: (b: THREE.Bone) => boolean) => { let w = 0; for (let j = 0; j < 4; j++) if (test(all[si.getComponent(v, j)])) w += sw.getComponent(v, j); return w; };
+    holder.updateMatrixWorld(true);
+    const wrist0 = bone(`forearm${S}_end`).getWorldPosition(new THREE.Vector3()), toElbow = bone(`forearm${S}`).getWorldPosition(new THREE.Vector3()).sub(wrist0).normalize(), vp = new THREE.Vector3();
+    const upArm = (v: number) => mesh.getVertexPosition(v, vp).applyMatrix4(mesh.matrixWorld).sub(wrist0).dot(toElbow); // metres from the wrist toward the elbow
     for (let i = 0; i < idx.count; i += 3) {
       const t = [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)];
       if (t.some((v) => share(v, mine) < 0.5)) continue;
       if (t.reduce((n, v) => n + share(v, ofHand), 0) / 3 > 0.5) hand.push(...t);
-      else if (t.every((v) => share(v, (b) => ofHand(b) || /^(forearm|upper_arm)/.test(b.name)) > 0.55)) arm.push(...t); // forearm and upper arm; what hangs on the shoulder's bones is left out
+      else if (t.every((v) => share(v, (b) => ofHand(b) || /^forearm/.test(b.name)) > 0.55 && upArm(v) < 0.075)) arm.push(...t); // and the wrist, gloved: it is what shows up the cuff. The rest of the arm is inside the sleeve and not drawn
     }
-    // A baggy hoodie sleeve over the bare arm the model comes with: the skin of the arm is pushed outward to the
-    // width of loose cloth, held in at the wrist by a ribbed cuff, bunched above the cuff where the slack gathers,
-    // and creased in folds that run round it. Done once, on the model as it stands; the bones carry it from there.
-    {
-      holder.updateMatrixWorld(true);
-      const wristAt = bone(`forearm${S}_end`).getWorldPosition(new THREE.Vector3()), elbowAt = bone(`forearm${S}`).getWorldPosition(new THREE.Vector3());
-      const axis = elbowAt.clone().sub(wristAt), len = axis.length(); axis.normalize();
-      const u = new THREE.Vector3(0, 1, 0).addScaledVector(axis, -axis.y).normalize(), v = new THREE.Vector3().crossVectors(axis, u);
-      // A skinned vertex is placed by its bones, not by the mesh's own place: where it stands now is asked of the
-      // mesh, and a push in the room is turned back into the model's own measure through the matrix it was bound with.
-      const pos = geo.attributes.position, nor = geo.attributes.normal, bound = new THREE.Matrix3().setFromMatrix4(mesh.bindMatrix), unbound = bound.clone().invert(), w0 = new THREE.Vector3(), push = new THREE.Vector3();
-      const p = new THREE.Vector3(), n = new THREE.Vector3(), seenV = new Set(hand), smooth = (a: number, b: number, x: number) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
-      for (const i of new Set(arm)) {
-        mesh.getVertexPosition(i, p).applyMatrix4(mesh.matrixWorld); n.fromBufferAttribute(nor, i).applyMatrix3(bound).normalize(); w0.fromBufferAttribute(pos, i);
-        const t = p.clone().sub(wristAt).dot(axis) / len, around = Math.atan2(p.clone().sub(wristAt).dot(v), p.clone().sub(wristAt).dot(u));
-        const cuff = 0.004 + 0.0012 * Math.sin(around * 26); // ribbing
-        const loose = 0.019 + 0.011 * Math.exp(-Math.pow((t - 0.24) / 0.1, 2)) // the slack gathered above the cuff
-          + 0.0055 * Math.sin(t * 34 + 2.2 * Math.sin(around * 2 + 1)) + 0.003 * Math.sin(t * 71 + around * 3) // folds round the arm, never quite rings
-          + 0.006 * Math.max(0, -n.y) * smooth(0.2, 0.6, t); // and it hangs a little where it faces down
-        let out = cuff + (loose - cuff) * smooth(0.1, 0.17, t);
-        if (seenV.has(i)) out *= 0.3; // where sleeve meets glove it lies close
-        push.copy(n).multiplyScalar(out / SIZE).applyMatrix3(unbound); w0.add(push);
-        pos.setXYZ(i, w0.x, w0.y, w0.z);
-      }
-      pos.needsUpdate = true;
-    }
-    geo.setIndex([...hand, ...arm]); geo.computeVertexNormals();
-    { // corners that stand in the same place (the model is split along its seams) share one normal, or cloth shows facets
-      const pos = geo.attributes.position, nor = geo.attributes.normal, sum = new Map<string, number[]>(), key = (i: number) => `${Math.round(pos.getX(i) * 2e3)},${Math.round(pos.getY(i) * 2e3)},${Math.round(pos.getZ(i) * 2e3)}`;
-      for (let i = 0; i < pos.count; i++) { const k = key(i), a = sum.get(k) ?? sum.set(k, [0, 0, 0]).get(k)!; a[0] += nor.getX(i); a[1] += nor.getY(i); a[2] += nor.getZ(i); }
-      for (let i = 0; i < pos.count; i++) { const a = sum.get(key(i))!, l = Math.hypot(a[0], a[1], a[2]) || 1; nor.setXYZ(i, a[0] / l, a[1] / l, a[2] / l); }
-    }
-    geo.clearGroups(); geo.addGroup(0, hand.length, 0); geo.addGroup(hand.length, arm.length, 1);
+    geo.setIndex([...hand, ...arm]);
+    geo.clearGroups();
     const glove = new THREE.MeshPhysicalMaterial({ color: "#222326", roughness: 0.58, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new THREE.Color("#6a6c72") });
-    const sleeve = new THREE.MeshStandardMaterial({ color: "#efe8da", roughness: 1, transparent: true, alphaTest: 0.02 });
-    // The model ends in the middle of the upper arm, and a cut end is not a thing to show: a hand's breadth above the
-    // elbow the sleeve thins away to nothing. The arm is hung so that this is below the picture's edge (hands.ts).
+    // The sleeve is its own mesh (sleeveShape below), hung on two bones of its own that meet at the elbow. They do
+    // not turn with the hand, as cloth does not, and each keeps its underside toward the floor, where cloth hangs.
+    const sleeve = new THREE.MeshPhysicalMaterial({ color: "#e6dcc8", roughness: 0.95, sheen: 1, sheenRoughness: 0.7, sheenColor: new THREE.Color("#fff1da"), normalMap: weave(), normalScale: new THREE.Vector2(0.9, 0.9), vertexColors: true, side: THREE.DoubleSide, transparent: true, alphaTest: 0.02 });
+    // Its open end is at the shoulder, which is hung below the picture's edge (hands.ts); should it ever show, it thins away.
     sleeve.customProgramCacheKey = () => `arm-${S}`;
     sleeve.onBeforeCompile = (sh) => {
       sh.uniforms.armElbow = fade.elbow; sh.uniforms.armUp = fade.up;
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vArmW;").replace("#include <project_vertex>", "#include <project_vertex>\n  vArmW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vArmW; uniform vec3 armElbow; uniform vec3 armUp;").replace("#include <alphatest_fragment>", "diffuseColor.a *= 1.0 - smoothstep(0.05, 0.13, dot(vArmW - armElbow, armUp));\n#include <alphatest_fragment>");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vArmW; uniform vec3 armElbow; uniform vec3 armUp;").replace("#include <alphatest_fragment>", `diffuseColor.a *= 1.0 - smoothstep(${(UPPER - 0.03).toFixed(3)}, ${(UPPER + 0.04).toFixed(3)}, dot(vArmW - armElbow, armUp));\n#include <alphatest_fragment>`);
     };
-    mesh.geometry = geo; mesh.material = [glove, sleeve]; mesh.frustumCulled = false; mesh.castShadow = false;
+    const bU = new THREE.Bone(), bF = new THREE.Bone(), cloth = new THREE.SkinnedMesh(sleeveShape(), sleeve);
+    group.add(bU, bF, cloth); cloth.bind(new THREE.Skeleton([bU, bF], [new THREE.Matrix4(), new THREE.Matrix4()]), new THREE.Matrix4());
+    cloth.frustumCulled = false; cloth.castShadow = false;
+    const bx = new THREE.Vector3(), by = new THREE.Vector3(), bz = new THREE.Vector3(), bm = new THREE.Matrix4();
+    const hang = (b: THREE.Bone, from: THREE.Vector3, to: THREE.Vector3, at: THREE.Vector3) => {
+      by.copy(to).sub(from).normalize(); bz.set(0, 1, 0).addScaledVector(by, -by.y);
+      if (bz.lengthSq() < 0.02) bz.set(0, 0, -1).addScaledVector(by, by.z);
+      bz.normalize(); bx.crossVectors(by, bz);
+      b.quaternion.setFromRotationMatrix(bm.makeBasis(bx, by, bz)); b.position.copy(at);
+    };
+    mesh.geometry = geo; mesh.material = glove; mesh.frustumCulled = false; mesh.castShadow = false;
 
     holder.updateMatrixWorld(true);
     const at = (n: string) => bone(n).getWorldPosition(new THREE.Vector3()), quat = (b: THREE.Object3D) => b.getWorldQuaternion(new THREE.Quaternion());
@@ -146,6 +203,7 @@ export function buildArm(left: boolean) {
       void one;
       holder.updateMatrixWorld(true);
       fade.elbow.value.copy(e); fade.up.value.copy(s).sub(e).normalize();
+      hang(bU, s, e, e); hang(bF, e, w, e);
     };
     measure(asked); apply(asked, shut);
     return true;
